@@ -197,7 +197,7 @@ const COMPS = [
 ,
   { id: 'iymc', n: 'International Youth Math Challenge (IYMC)', org: 'International Youth Math Challenge', url: 'https://iymc.info/', t: 'olymp', subj: ['math'], sk: ['solve', 'research'], sch: 1,
     where: 'Online', cost: 'Free first round; €13 for the pre-final (aid available)', elig: 'High school and university students in any country. Five problems in the qualification round, then a timed pre-final and final; awards and a small cash prize pool. Independent: not part of the official olympiads.',
-    tl: [{ d: '2026-12', e: 'Final round (qualifiers only)' }, { d: '2027-09', e: 'Qualification round deadline' }] },
+    tl: [{ d: '2026-12-08', e: 'Final round (qualifiers only)' }, { d: '2027-09', e: 'Qualification round deadline' }] },
   { id: 'iaac', n: 'International Astronomy and Astrophysics Competition (IAAC)', org: 'International Astronomy and Astrophysics Competition', url: 'https://iaac.space/en', t: 'olymp', subj: ['phys'], sk: ['solve', 'research'],
     where: 'Online', cost: 'Free first round; €13 for the pre-final (aid available)', elig: 'High school and university students in any country. Five astronomy problems in the qualification round, then a timed pre-final and final. Independent: separate from the official astronomy olympiads.',
     tl: [{ d: '2027-03-14', e: 'Qualification round deadline' }, { d: '2027-04-23', e: 'Pre-final exam window opens (to 27 April)' }, { d: '2027-05-25', e: 'Final round' }] },
@@ -237,9 +237,10 @@ const COMP_PREP = {
 };
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
-'iymc iaac opho pumac smt im2c hmmt purple pico earth genius diamond nyt ocean bennington hir hmun himcm blueocean lsesu trinity sthughs wtw immerse visionaries cmkl euth timo sft munth asc pbowl acsl ccc uwchem ino minds cefc hcbc bpho amc ukmt cemc posn ukcho bbo usaco spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
+'iaac opho pumac smt im2c hmmt purple pico earth genius diamond nyt ocean bennington hir hmun himcm blueocean lsesu trinity sthughs wtw immerse cmkl euth timo sft munth asc acsl ccc uwchem ino minds cefc hcbc ukmt posn ukcho bbo usaco spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
 'conrad yygs ssp mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
 'rsi yis wdsc c3l6 vex butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
+'bpho pbowl visionaries iymc amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
