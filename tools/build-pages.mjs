@@ -18,6 +18,7 @@ const SUBJECTS = JSON.parse(fs.readFileSync(path.join(ROOT, 'subjects.json'), 'u
 const { PAPERS } = loadJs('papers.js', ['PAPERS']);
 const { PAPER_ER } = loadJs('reports.js', ['PAPER_ER']);
 const { IAL_TT, IAL_TT_SRC } = loadJs('timetable.js', ['IAL_TT', 'IAL_TT_SRC']);
+const { GB } = loadJs('boundaries.js', ['GB']);
 
 const FULL = { math: 'Mathematics', fm: 'Further Mathematics' };
 const SLUG = { math: 'mathematics', fm: 'further-mathematics', phys: 'physics', chem: 'chemistry', bio: 'biology', econ: 'economics', geog: 'geography', psych: 'psychology', hist: 'history', cs: 'computer-science', acc: 'accounting', bus: 'business', enlang: 'english-language', enlit: 'english-literature', it: 'information-technology', law: 'law', fre: 'french', ger: 'german', spa: 'spanish', ara: 'arabic', gre: 'greek' };
@@ -44,6 +45,11 @@ function exams(u){
   const out = [];
   Object.entries(IAL_TT || {}).forEach(([series, list]) => { const x = list[u.c]; if (x && x[0] >= TODAY) out.push({ series, d: x[0], s: x[1], src: (IAL_TT_SRC || {})[series] }); });
   return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+// Grade boundaries for one unit, newest series first: { sr, raw[], ums[], a2 } (raw/ums run from max mark down to U)
+function bounds(u){
+  return Object.entries(GB || {}).filter(([, x]) => x[u.c]).map(([sr, x]) => ({ sr, raw: x[u.c][0], ums: x[u.c][1], a2: x[u.c][0].length === 8 }))
+    .sort((a, b) => seriesKey(b.sr)[0] - seriesKey(a.sr)[0]);
 }
 function fmtDate(d, th){ const dt = new Date(d + 'T00:00:00Z'); return dt.toLocaleDateString(th ? 'th-TH' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); }
 
@@ -136,25 +142,39 @@ const appLink = (rel, th, q, route) => '../'.repeat(rel.split('/').filter(Boolea
 
 /* ---------- unit page ---------- */
 function unitPage(s, u, th){
-  const rel = unitUrl(u, th), R = rows(u), sp = span(R), ex = exams(u), nEr = R.filter(r => r.er).length;
+  const rel = unitUrl(u, th), R = rows(u), sp = span(R), ex = exams(u), nEr = R.filter(r => r.er).length, B = bounds(u), B0 = B[0];
   const nm = th ? subjNameTh(s) : subjName(s), yr = sp ? sp[0] + (sp[1] !== sp[0] ? '–' + sp[1] : '') : '';
-  const title = th ? `ข้อสอบเก่า ${u.c} ${u.n} พร้อมเฉลย | IAL ${nm}` : `${u.c} ${u.n} past papers and mark schemes | IAL ${nm}`;
+  const title = th ? `ข้อสอบเก่า ${u.c} ${u.n} พร้อมเฉลย${B0 ? 'และเกณฑ์คะแนน' : ''} | IAL ${nm}` : `${u.c} ${u.n} past papers${B0 ? ', mark schemes and grade boundaries' : ' and mark schemes'} | IAL ${nm}`;
   const desc = th
-    ? `ข้อสอบเก่าและเกณฑ์การให้คะแนน (mark scheme) Pearson Edexcel IAL ${u.c} ${u.n}${yr ? ' ปี ' + yr : ''} ฟรี ${nEr ? 'พร้อมรายงานผู้ตรวจข้อสอบ ' : ''}หัวข้อในยูนิต และวันสอบครั้งถัดไป`
-    : `Free Pearson Edexcel IAL ${u.c} ${u.n} (${u.l}) question papers and mark schemes${yr ? ', ' + yr : ''}${nEr ? ', with examiner reports' : ''}. Topic list and next exam dates.`;
+    ? `ข้อสอบเก่าและเกณฑ์การให้คะแนน (mark scheme) Pearson Edexcel IAL ${u.c} ${u.n}${yr ? ' ปี ' + yr : ''} ฟรี ${nEr ? 'พร้อมรายงานผู้ตรวจข้อสอบ ' : ''}${B0 ? 'เกณฑ์คะแนนแต่ละเกรด (grade boundaries) ' : ''}หัวข้อในยูนิต และวันสอบครั้งถัดไป`
+    : `Free Pearson Edexcel IAL ${u.c} ${u.n} (${u.l}) question papers and mark schemes${yr ? ', ' + yr : ''}${nEr ? ', with examiner reports' : ''}${B0 ? ' and grade boundaries since ' + B[B.length - 1].sr.replace(/^\D+/, '') : ''}. Topic list and next exam dates.`;
   const t = th ? { ser: 'ชุดข้อสอบ', qp: 'ข้อสอบ', ms: 'เฉลย (mark scheme)', er: 'รายงานผู้ตรวจ', pdf: 'PDF', none: '–', cap: `ข้อสอบเก่า ${u.c} ใหม่สุดอยู่ด้านบน`, open: `เปิด ${u.c} ใน IAL Revise`, rev: 'ทบทวนหัวข้อและแฟลชการ์ด', all: 'ข้อสอบทุกชุด', ex: 'วันสอบครั้งถัดไป', am: 'ช่วงเช้า', pm: 'ช่วงบ่าย', tt: 'ตารางสอบของ Pearson', top: 'หัวข้อในยูนิตนี้', other: `ยูนิตอื่นในวิชา${nm}`, from: 'จาก' }
     : { ser: 'Series', qp: 'Question paper', ms: 'Mark scheme', er: 'Examiner report', pdf: 'PDF', none: '–', cap: `${u.c} past papers, newest first`, open: `Open ${u.c} in IAL Revise`, rev: 'Revise topics and flashcards', all: 'All past papers', ex: 'Next exams', am: 'morning', pm: 'afternoon', tt: 'Pearson timetable', top: 'Topics in this unit', other: `Other ${nm} units`, from: 'from' };
   const link = (url, label) => url ? `<a href="${esc(url)}" rel="noopener">${label}</a> <span class="src">${hostOf(url)}</span>` : t.none;
   const lead = th
     ? `ข้อสอบเก่า (question paper) และเกณฑ์การให้คะแนน (mark scheme) ของ Pearson Edexcel International A Level ยูนิต ${u.c} ${esc(u.n)} มีทั้งหมด ${R.length} ชุด${yr ? ' ตั้งแต่ปี ' + yr : ''}${nEr ? ' พร้อมรายงานผู้ตรวจข้อสอบ (examiner report) ' + nEr + ' ชุด' : ''} ใช้ฟรี ไม่ต้องสมัครสมาชิก ใน IAL Revise ยังจดคะแนน คำนวณเกรด UMS และทำแผนทบทวนได้`
     : `Every Pearson Edexcel International A Level ${u.c} ${esc(u.n)} (${esc(u.l)}) question paper and mark scheme we can link to: ${R.length} papers${yr ? ' from ' + yr : ''}${nEr ? ', with ' + nEr + ' examiner reports' : ''}. Free, with no sign-up. In IAL Revise you can also log your marks, see your UMS grade and plan your revision.`;
+  const G = th ? ['A*', 'A', 'B', 'C', 'D', 'E'] : ['A*', 'A', 'B', 'C', 'D', 'E'];
+  const facts = B0 ? (th
+    ? `<p class="note">${B0.a2 ? 'ยูนิตระดับ A2 (ได้เกรด A* ได้)' : 'ยูนิตระดับ AS'} · ข้อสอบเต็ม ${B0.raw[0]} คะแนน · คิดเป็น ${B0.ums[0]} UMS · เกรด A ที่ ${B0.ums[B0.a2 ? 2 : 1]} UMS</p>`
+    : `<p class="note">${B0.a2 ? 'A2 unit (A* available)' : 'AS unit'} · paper out of ${B0.raw[0]} marks · worth ${B0.ums[0]} UMS · grade A at ${B0.ums[B0.a2 ? 2 : 1]} UMS</p>`) : '';
+  const gbShow = B.slice(0, 10), anyA2 = gbShow.some(b => b.a2);
+  const gbCell = (b, g) => { const i = b.a2 ? G.indexOf(g) + 1 : G.indexOf(g); return (!b.a2 && g === 'A*') ? '<td>–</td>' : `<td>${b.raw[i]}</td>`; };
+  const gbSec = gbShow.length ? `<h2 id="grade-boundaries">${th ? `เกณฑ์คะแนน ${u.c} แต่ละเกรด (grade boundaries)` : `${u.c} grade boundaries`}</h2>
+<p class="note">${th ? `คะแนนดิบ (raw mark) ขั้นต่ำที่ต้องได้เพื่อให้ได้แต่ละเกรด จากเต็ม ${B0.raw[0]} คะแนน แสดง ${gbShow.length} ชุดล่าสุด เฉพาะข้อสอบหลักของแต่ละชุด (บางชุด Pearson มีข้อสอบฉบับ A แยกต่างหากซึ่งเกณฑ์ต่างกัน) ที่มา: เอกสาร grade boundaries ของ Pearson` : `The lowest raw mark (out of ${B0.raw[0]}) that earned each grade, for the ${gbShow.length} most recent series. This is the main paper of each series: in some series Pearson also sets a separate “A” paper with its own boundaries. Source: Pearson’s published grade boundary documents.`}</p>
+<div class="tbl"><table><caption>${th ? `เกณฑ์คะแนน ${u.c} ใหม่สุดอยู่ด้านบน` : `${u.c} raw-mark grade boundaries, newest first`}</caption><thead><tr><th scope="col">${t.ser}</th>${(anyA2 ? G : G.slice(1)).map(g => `<th scope="col">${g}</th>`).join('')}</tr></thead><tbody>
+${gbShow.map(b => `<tr><th scope="row">${esc(th ? seriesTh(b.sr) : b.sr)}</th>${(anyA2 ? G : G.slice(1)).map(g => gbCell(b, g)).join('')}</tr>`).join('\n')}
+</tbody></table></div>
+<p class="note">${th ? `ใส่คะแนนของคุณใน IAL Revise เพื่อดูเกรดและ UMS ของแต่ละยูนิต และเกรดรวมของวิชา` : `Log your own marks in IAL Revise to see the grade and UMS for each paper and your overall subject grade.`} <a href="${appLink(rel, th, u.c, 'grades')}">${th ? 'เปิดตัวคำนวณเกรด' : 'Open the grade calculator'}</a></p>` : '';
   const body = `<p class="lead">${lead}</p>
+${facts}
 <div class="cta"><a class="btn primary" href="${appLink(rel, th, u.c, 'papers')}">${t.open}</a><a class="btn" href="${appLink(rel, th, u.c, 'syllabus')}">${t.rev}</a></div>
 ${ex.length ? `<h2>${t.ex}</h2><ul class="exams">${ex.map(e => `<li><b>${esc(fmtDate(e.d, th))}</b>, ${e.s === 'AM' ? t.am : t.pm} · ${th ? seriesTh(e.series) : esc(e.series)}${e.src ? ` (<a href="${esc(e.src)}" rel="noopener">${t.tt}</a>)` : ''}</li>`).join('')}</ul>` : ''}
 <h2>${t.all}</h2>
 <div class="tbl"><table><caption>${t.cap}</caption><thead><tr><th scope="col">${t.ser}</th><th scope="col">${t.qp}</th><th scope="col">${t.ms}</th><th scope="col">${t.er}</th></tr></thead><tbody>
 ${R.map(r => `<tr><th scope="row">${esc(th ? seriesTh(r.sr) : r.sr)}</th><td>${link(r.qp, t.pdf)}</td><td>${link(r.ms, t.pdf)}</td><td>${link(r.er, t.pdf)}</td></tr>`).join('\n')}
 </tbody></table></div>
+${gbSec}
 ${(u.t || []).length ? `<h2>${t.top}</h2><ul class="topics">${u.t.map(x => '<li>' + esc(x) + '</li>').join('')}</ul>` : ''}
 <h2>${t.other}</h2><ul class="cards">${s.units.filter(v => v.c !== u.c).map(v => `<li><a href="../${v.c.toLowerCase()}/"><b>${v.c} ${esc(v.n)}</b><span>${esc(v.l)} · ${(PAPERS[v.c] || []).length} ${th ? 'ชุด' : 'papers'}</span></a></li>`).join('')}</ul>`;
   const crumbs = th ? [['IAL Revise', ''], ['ข้อสอบเก่า', hubUrl(true)], [nm, subjUrl(s, true)], [u.c, rel]] : [['IAL Revise', ''], ['Past papers', hubUrl(false)], [nm, subjUrl(s, false)], [u.c, rel]];
