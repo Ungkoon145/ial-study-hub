@@ -4,7 +4,7 @@ name: Rebuild past-paper pages
 on:
   push:
     branches: [main]
-    paths: ['papers.js', 'reports.js', 'timetable.js', 'boundaries.js', 'subjects.json', 'tools/build-pages.mjs']
+    paths: ['papers.js', 'reports.js', 'timetable.js', 'subjects.json', 'tools/build-pages.mjs']
   schedule:
     - cron: '17 21 * * 0'   # Monday 04:17 Bangkok time
   workflow_dispatch:
