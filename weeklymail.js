@@ -82,6 +82,9 @@ function wmBuild(){
 
     (exams.length ? h2('Exams coming up') + '<ul style="margin:0;padding-left:20px">' + exams.map(e => { const u = UNIT[e.u], n = daysBetween(t, e.d); return '<li style="margin:3px 0"><b>' + esc(u ? u.l + ' ' + SUBJ[UNIT_SUBJ[e.u]].short : e.u) + '</b> · ' + esc(fd(e.d, { weekday: 'short', day: 'numeric', month: 'short' })) + ' <span style="color:' + C.soft + '">(' + esc(n + ' ' + wmL(n === 1 ? 'day' : 'days')) + ')</span></li>'; }).join('') + '</ul>' : '') +
 
+    (() => { let l = []; try { l = typeof uniRegDue === 'function' ? uniRegDue(60) : []; } catch(e){} if (!l.length) return '';
+      return h2(th ? 'กำหนดปิดจองสอบ' : 'Test booking deadlines') + '<ul style="margin:0;padding-left:20px">' + l.map(r => { const n = daysBetween(t, r.d); return '<li style="margin:3px 0"><b>' + esc(th ? r.e[1] : r.e[0]) + '</b> · ' + esc(fd(r.d, { weekday: 'short', day: 'numeric', month: 'short' })) + ' <span style="color:' + C.soft + '">(' + esc(th ? 'อีก ' + n + ' วัน' : n + ' ' + (n === 1 ? 'day' : 'days')) + (r.ok ? '' : th ? ' · วันตามปกติ ตรวจสอบเว็บไซต์ทางการ' : ' · usual date, check the official site') + ')</span></li>'; }).join('') + '</ul>'; })() +
+
     '<p style="margin:26px 0 0"><a href="' + MAIN_URL + '#planner" style="display:inline-block;background:' + C.ink + ';color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:700">' + wmE('Open your plan') + '</a></p>' +
     '<p style="margin:22px 0 0;font-size:12px;color:' + C.soft + '">' + wmE('Please don’t reply to this email: replies aren’t delivered.') + ' ' + wmE('You get this because you turned on the weekly email in IAL Revise. To stop it, turn it off in Settings on the site.') + ' ' + esc(wmL('Updated ') + fd(t, { day: 'numeric', month: 'short' })) + '.</p>' +
     '</div></div>';
@@ -135,7 +138,7 @@ function wmCard(){
       '<div class="row"><button class="btn sm" data-act="wm-test">Send me one now</button><button class="btn sm ghost" data-act="wm-preview">' + (ui.wmPrev ? 'Hide preview' : 'Preview') + '</button></div>' +
       (ui.wmPrev ? '<div class="wmprev"><iframe title="Email preview" sandbox="" srcdoc="' + esc('<!doctype html><meta charset="utf-8">' + wmBuild().html) + '"></iframe></div>' : '') : '') +
     '<details class="howto"><summary>What’s in it, and who can see it</summary><ul class="small">' +
-      '<li>Your study minutes and days, next week’s plan, your weakest topics (names only) and exams in the next 60 days. Never your marks, mistakes or notes.</li>' +
+      '<li>Your study minutes and days, next week’s plan, your weakest topics (names only), exams and test booking deadlines in the next 60 days. Never your marks, mistakes or notes.</li>' +
       '<li>It goes only to the email you signed in with. Google checks your sign-in before anything is saved or sent.</li>' +
       '<li>It’s sent through the site owner’s Google account, so a copy stays in that account’s sent mail. Only the latest week is kept, and turning this off deletes it.</li>' +
       '<li>It uses what’s on your device when you last opened the site, so open the site during the week to keep it current.</li></ul></details>' +
