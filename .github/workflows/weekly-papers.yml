@@ -1,0 +1,69 @@
+# Weekly, free: looks for newly public Pearson past papers, mark schemes and examiner reports
+# (tools/update_papers.py) and checks every Pearson link (tools/check_pearson_links.py).
+# Runs Monday afternoon, after the Claude weekly task, so it only finds what that task didn't.
+# New papers are prepared on the branch "papers-update" for your approval; broken links come as an email (issue).
+name: Weekly papers and Pearson links
+on:
+  schedule:
+    - cron: '41 9 * * 1'   # Monday 16:41 Bangkok time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/check_pearson_links.py', '.github/workflows/weekly-papers.yml']
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: weekly-papers
+  cancel-in-progress: false
+jobs:
+  papers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for new papers
+        if: github.event_name != 'push'
+        run: python3 tools/update_papers.py
+
+      - name: Check Pearson links
+        id: links
+        run: python3 tools/check_pearson_links.py
+
+      - name: Prepare new papers for your approval
+        id: prep
+        if: github.event_name != 'push'
+        run: |
+          if [ -n "$(git status --porcelain -- papers.js reports.js)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git checkout -B papers-update
+            git add papers.js reports.js sw.js tools/papers-log.md
+            git commit -m "Weekly update: new past papers from Pearson ($(date -u +%Y-%m-%d))"
+            git push -f origin papers-update
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Email you (GitHub issue)
+        if: steps.prep.outputs.changed == 'true' || (github.event_name != 'push' && steps.links.outputs.broken == 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGED: ${{ steps.prep.outputs.changed }}
+        run: |
+          {
+            if [ "$CHANGED" = "true" ]; then
+              echo "New Pearson papers are ready to add. Nothing is live yet."
+              echo
+              echo "**To approve:** open https://github.com/${{ github.repository }}/compare/main...papers-update?expand=1 then press **Create pull request** and **Merge pull request**."
+              echo
+              tail -n 30 tools/papers-log.md
+              echo
+            fi
+            cat pearson-links-report.md
+            echo
+            echo "_Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}_"
+          } > body.md
+          title="Weekly papers and links: action needed"
+          n=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body-file body.md; else gh issue create --title "$title" --body-file body.md; fi

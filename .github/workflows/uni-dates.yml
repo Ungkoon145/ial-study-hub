@@ -1,0 +1,63 @@
+# Weekly, free: checks the official UCAT, UAT-UK (TMUA/ESAT/TARA), LNAT and STEP pages for newly published
+# booking deadlines for Uni prep (unidates.js). It never changes the live site by itself: a new date is prepared
+# on the branch "uni-dates-update" and you get a GitHub email (an issue) with a link to approve it.
+name: Uni prep test dates
+on:
+  schedule:
+    - cron: '41 2 * * 3'   # Wednesday 09:41 Bangkok time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/check_uni_dates.py', '.github/workflows/uni-dates.yml']
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: uni-dates
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # When the checker itself changes: make sure it still reads the current pages correctly. Changes nothing.
+      - name: Self-test against the current pages
+        if: github.event_name == 'push'
+        run: python3 tools/check_uni_dates.py --selftest
+
+      - name: Check the official pages
+        if: github.event_name != 'push'
+        id: chk
+        run: python3 tools/check_uni_dates.py
+
+      - name: Prepare the change for your approval
+        if: steps.chk.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -B uni-dates-update
+          git add unidates.js sw.js
+          git commit -m "Uni prep: confirmed test booking deadlines (checked $(date -u +%Y-%m-%d))"
+          git push -f origin uni-dates-update
+
+      - name: Email you (GitHub issue)
+        if: steps.chk.outputs.changed == 'true' || steps.chk.outputs.problems == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGED: ${{ steps.chk.outputs.changed }}
+        run: |
+          {
+            if [ "$CHANGED" = "true" ]; then
+              echo "New test booking deadlines were published. The change is ready, nothing is live yet."
+              echo
+              echo "**To approve:** open https://github.com/${{ github.repository }}/compare/main...uni-dates-update?expand=1 then press **Create pull request** and **Merge pull request**. The site updates a minute later."
+              echo
+            fi
+            cat uni-dates-report.md
+            echo
+            echo "_Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}_"
+          } > body.md
+          title="Uni prep test dates: action needed"
+          n=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body-file body.md; else gh issue create --title "$title" --body-file body.md; fi
