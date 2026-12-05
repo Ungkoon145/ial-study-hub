@@ -1,0 +1,18 @@
+    // ---------- Uni prep parent links (paste inside "match /databases/{database}/documents { ... }") ----------
+    // A student can publish one read-only copy of their university plan and activity log under a random code.
+    // Anyone with the code can open that one document; nobody can list them. Only the owner can change or delete it.
+    match /ushare/{code} {
+      allow get: if code.size() >= 16;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['o', 'at', 'd'])
+        && request.resource.data.o == request.auth.uid
+        && request.resource.data.at is number
+        && request.resource.data.d is map;
+      allow update: if request.auth != null
+        && resource.data.o == request.auth.uid
+        && request.resource.data.keys().hasOnly(['o', 'at', 'd'])
+        && request.resource.data.o == request.auth.uid
+        && request.resource.data.d is map;
+      allow delete: if request.auth != null && resource.data.o == request.auth.uid;
+    }
