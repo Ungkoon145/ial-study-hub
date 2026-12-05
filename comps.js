@@ -3,7 +3,7 @@
    Dates were checked on the organisers' sites (or, where noted, the organiser's published pattern) in November 2026.
    tl: timeline. d is 'YYYY-MM-DD' (confirmed date) or 'YYYY-MM' (expected month, based on previous years: shown as "usually").
    t: type · subj: related subjects · sk: skills · sch: carries scholarships or money towards study. */
-const COMPS_CHECKED = 'November 2026';
+const COMPS_CHECKED = 'December 2026';
 const COMP_TYPES = { olymp: 'Olympiads and contests', sci: 'Science and research', hack: 'Coding, hackathons and robotics', write: 'Writing and essays', speak: 'Speaking and debate', biz: 'Business and economics', summer: 'Summer programmes' };
 const COMP_SUBJ = { math: 'Maths', phys: 'Physics', chem: 'Chemistry', bio: 'Biology', cs: 'Computer Science', econ: 'Economics and Business', hum: 'Humanities', eng: 'English' };
 const COMP_SKILL = { solve: 'Problem solving', research: 'Research', code: 'Coding', write: 'Writing', speak: 'Speaking and debate', team: 'Teamwork', enterprise: 'Enterprise', video: 'Science communication' };
@@ -22,7 +22,7 @@ const COMPS = [
     tl: [{ d: '2027-07', e: 'Applications open' }, { d: '2027-08', e: 'Selection exam' }, { d: '2027-10', e: 'Camp 1' }] },
   { id: 'bpho', n: 'British Physics Olympiad and Physics Challenges', org: 'British Physics Olympiad', url: 'https://www.bpho.org.uk/', t: 'olymp', subj: ['phys'], sk: ['solve'],
     where: 'Taken at school', cost: 'Usually a fee per student', elig: 'British and British international schools enter their students.',
-    tl: [{ d: '2026-12', e: 'Physics Challenge (Year 13)' }, { d: '2027-03', e: 'Senior Physics Challenge (Year 12)' }, { d: '2027-11', e: 'BPhO Round 1' }] },
+    tl: [{ d: '2026-12', e: 'Physics Challenge (Year 13)' }, { d: '2027-03-05', e: 'Senior Physics Challenge (Year 12)' }, { d: '2027-11', e: 'BPhO Round 1' }] },
   { id: 'ukcho', n: 'UK Chemistry Olympiad, Round 1', org: 'Royal Society of Chemistry', url: 'https://edu.rsc.org/enrichment/uk-chemistry-olympiad', t: 'olymp', subj: ['chem'], sk: ['solve'],
     where: 'Taken at school', cost: 'Fee for schools outside the UK', elig: 'Your school enters you. International schools in Thailand register through ASEEDER (ASDAN China), which handles fees.',
     tl: [{ d: '2027-01', e: 'Round 1 paper' }] },
@@ -238,9 +238,10 @@ const COMP_PREP = {
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
 'iaac opho pumac smt im2c hmmt purple pico earth genius diamond nyt ocean bennington hir hmun himcm blueocean lsesu trinity sthughs wtw immerse cmkl euth timo sft munth asc acsl ccc uwchem ino minds cefc hcbc ukmt posn ukcho bbo usaco spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
-'conrad yygs ssp mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
-'rsi yis wdsc c3l6 vex butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
-'bpho pbowl visionaries iymc amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
+'conrad yygs mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
+'wdsc butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
+'amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
+'bpho vex rsi visionaries pbowl c3l6 yis iymc ssp'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
