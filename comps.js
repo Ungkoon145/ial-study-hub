@@ -13,7 +13,7 @@ const COMPS = [
     tl: [{ d: '2027-02-05', e: 'AIME (invited students only)' }, { d: '2027-09', e: 'AMC registration opens' }, { d: '2027-11', e: 'AMC 10/12 A and B' }] },
   { id: 'ukmt', n: 'UK Senior Mathematical Challenge and British Mathematical Olympiad', org: 'UK Mathematics Trust', url: 'https://ukmt.org.uk/', t: 'olymp', subj: ['math'], sk: ['solve'],
     where: 'Taken at school', cost: 'Usually a fee per student', elig: 'Your school enters you. BMO Round 1 follows from a high Senior Challenge score.',
-    tl: [{ d: '2027-01', e: 'BMO Round 2 (invited)' }, { d: '2027-10', e: 'Senior Mathematical Challenge' }, { d: '2027-11', e: 'BMO Round 1' }] },
+    tl: [{ d: '2027-01-30', e: 'BMO Round 2 (invited)' }, { d: '2027-10', e: 'Senior Mathematical Challenge' }, { d: '2027-11', e: 'BMO Round 1' }] },
   { id: 'cemc', n: 'Euclid Contest and Canadian Computing Competition', org: 'University of Waterloo (CEMC)', url: 'https://cemc.uwaterloo.ca/contests', t: 'olymp', subj: ['math', 'cs'], sk: ['solve', 'code'], sch: 1,
     where: 'Taken at school', cost: 'Small fee per student', elig: 'Your school orders the papers. Euclid is for final-year students; Waterloo considers Euclid results for some scholarships.',
     tl: [{ d: '2027-02-11', e: 'CCC ordering deadline (school)' }, { d: '2027-02-18', e: 'Canadian Computing Competition' }, { d: '2027-02-25', e: 'Pascal, Cayley and Fermat contests' }, { d: '2027-03-11', e: 'Euclid ordering deadline (school)' }, { d: '2027-04-07', e: 'Euclid Contest' }] },
@@ -200,7 +200,7 @@ const COMPS = [
     tl: [{ d: '2026-12-08', e: 'Final round (qualifiers only)' }, { d: '2027-09', e: 'Qualification round deadline' }] },
   { id: 'iaac', n: 'International Astronomy and Astrophysics Competition (IAAC)', org: 'International Astronomy and Astrophysics Competition', url: 'https://iaac.space/en', t: 'olymp', subj: ['phys'], sk: ['solve', 'research'],
     where: 'Online', cost: 'Free first round; €13 for the pre-final (aid available)', elig: 'High school and university students in any country. Five astronomy problems in the qualification round, then a timed pre-final and final. Independent: separate from the official astronomy olympiads.',
-    tl: [{ d: '2027-03-14', e: 'Qualification round deadline' }, { d: '2027-04-23', e: 'Pre-final exam window opens (to 27 April)' }, { d: '2027-05-25', e: 'Final round' }] },
+    tl: [{ d: '2027-03-14', e: 'Qualification round deadline' }, { d: '2027-04-25', e: 'Pre-final exam window opens (to 27 April)' }, { d: '2027-05-25', e: 'Final round' }] },
   { id: 'opho', n: 'Online Physics Olympiad (OPhO)', org: 'Online Physics Olympiad (student-run)', url: 'https://opho.physoly.org/', t: 'olymp', subj: ['phys'], sk: ['solve', 'team'],
     where: 'Online', cost: 'Free', elig: 'Team contest (up to 3 per team) for high school and university students worldwide: one round over three days with short-answer, long-answer and simulated experiment problems.',
     tl: [{ d: '2027-08', e: 'Contest (three days)' }] },
@@ -237,11 +237,12 @@ const COMP_PREP = {
 };
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
-'iaac opho pumac smt im2c hmmt purple pico earth genius diamond nyt ocean bennington hir hmun himcm blueocean lsesu trinity sthughs wtw immerse cmkl euth timo sft munth asc acsl ccc uwchem ino minds cefc hcbc ukmt posn ukcho bbo usaco spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
+'opho pumac smt im2c hmmt purple pico earth genius diamond nyt ocean bennington hir hmun himcm blueocean lsesu trinity sthughs immerse cmkl sft munth acsl ccc uwchem ino minds cefc posn bbo spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
 'conrad yygs mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
 'wdsc butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
 'amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
 'bpho vex rsi visionaries pbowl c3l6 yis iymc ssp'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
+'mlh ukmt ukcho usaco wtw euth timo asc hcbc iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
