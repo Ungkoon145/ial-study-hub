@@ -53,7 +53,7 @@ function clOpen(cid){
   clStop(); CL.cid = cid; CL.cls = null; CL.sets = []; CL.scores = []; CL.live = null; CL.ans = []; CL.tab = 'play'; CL.solo = null; CL.edit = null; CL.err = '';
   const F = clF(), fs = FB.fs, rr = () => { if (route() === 'class') render(); };
   CL.un.push(F.onSnapshot(clRef('classes', cid), s => { CL.cls = s.exists() ? s.data() : null; if (CL.cls && !CL.cls.m[clMe()]) { CL.cls = null; CL.err = clL('You’re no longer in this class.', 'คุณไม่ได้อยู่ในห้องเรียนนี้แล้ว'); } rr(); }, e => { CL.err = clErr(e); rr(); }));
-  CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'sets'), s => { CL.sets = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at || 0) - (a.at || 0)); rr(); }, () => {}));
+  CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'sets'), s => { CL.sets = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.g || '~').localeCompare(String(b.g || '~'), undefined, { numeric: true }) || ({ rc: 0, laq: 1, qf: 2 }[a.k] ?? 3) - ({ rc: 0, laq: 1, qf: 2 }[b.k] ?? 3) || (a.at || 0) - (b.at || 0)); rr(); }, () => {}));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'scores'), s => { CL.scores = s.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {}));
   CL.un.push(F.onSnapshot(clRef('classes', cid, 'live', 'now'), s => { const was = CL.live && CL.live.qi; CL.live = s.exists() ? s.data() : null; if (CL.live && CL.lv && (CL.lv.rid !== CL.live.rid || CL.live.qi !== was)) { if (CL.lv.rid !== CL.live.rid) CL.lv = null; else { CL.lv.pick = null; CL.lv.shown = Date.now(); } } rr(); }, () => {}));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'live', 'now', 'ans'), s => { CL.ans = s.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {}));
@@ -83,21 +83,24 @@ async function clAddPoints(add, extra){
    Leave a blank line between questions. */
 function clParse(txt){
   const out = [], errs = []; let q = null;
-  const push = () => { if (!q) return; if (q.a.length < 2) errs.push(clL('“' + q.q.slice(0, 40) + '” needs at least two answers.', '“' + q.q.slice(0, 40) + '” ต้องมีคำตอบอย่างน้อย 2 ข้อ')); else if (q.c < 0) errs.push(clL('“' + q.q.slice(0, 40) + '” needs one answer marked with *.', '“' + q.q.slice(0, 40) + '” ต้องมีคำตอบที่ถูก 1 ข้อ ทำเครื่องหมาย *')); else if (q.a.length > 4) errs.push(clL('“' + q.q.slice(0, 40) + '” has more than four answers.', '“' + q.q.slice(0, 40) + '” มีคำตอบเกิน 4 ข้อ')); else out.push(q); q = null; };
+  const push = () => { if (!q) return; if (q.m.length && !q.a.length){ out.push({ q: q.q, m: q.m.slice(0, 12), e: q.e || '' }); q = null; return; } if (q.m.length && q.a.length) errs.push(clL('“' + q.q.slice(0, 40) + '” mixes + mark points with answer choices; use one or the other.', '“' + q.q.slice(0, 40) + '” ใช้ทั้งจุดให้คะแนน + และตัวเลือกคำตอบ ให้ใช้อย่างใดอย่างหนึ่ง')); else if (q.a.length < 2) errs.push(clL('“' + q.q.slice(0, 40) + '” needs at least two answers.', '“' + q.q.slice(0, 40) + '” ต้องมีคำตอบอย่างน้อย 2 ข้อ')); else if (q.c < 0) errs.push(clL('“' + q.q.slice(0, 40) + '” needs one answer marked with *.', '“' + q.q.slice(0, 40) + '” ต้องมีคำตอบที่ถูก 1 ข้อ ทำเครื่องหมาย *')); else if (q.a.length > 4) errs.push(clL('“' + q.q.slice(0, 40) + '” has more than four answers.', '“' + q.q.slice(0, 40) + '” มีคำตอบเกิน 4 ข้อ')); else { delete q.m; out.push(q); } q = null; };
   String(txt || '').replace(/\r/g, '').split('\n').forEach(raw => {
     const l = raw.trim(); if (!l){ return; }
     let m;
-    if ((m = /^q\s*[:.)]\s*(.+)$/i.exec(l)) || (m = /^\d+\s*[.)]\s*(.+)$/.exec(l))){ push(); q = { q: m[1].slice(0, 600), a: [], c: -1, e: '' }; }
+    if ((m = /^q\s*[:.)]\s*(.+)$/i.exec(l)) || (m = /^\d+\s*[.)]\s*(.+)$/.exec(l))){ push(); q = { q: m[1].slice(0, 600), a: [], m: [], c: -1, e: '' }; }
+    else if (q && (m = /^\+\s*(.+)$/.exec(l))) q.m.push(m[1].slice(0, 300));
     else if (q && (m = /^\*\s*(.+)$/.exec(l))){ if (q.c >= 0) errs.push(clL('“' + q.q.slice(0, 40) + '” has more than one answer marked *.', '“' + q.q.slice(0, 40) + '” มีคำตอบที่ทำเครื่องหมาย * มากกว่า 1 ข้อ')); q.c = q.a.length; q.a.push(m[1].slice(0, 240)); }
     else if (q && (m = /^[-–•]\s*(.+)$/.exec(l))) q.a.push(m[1].slice(0, 240));
     else if (q && (m = /^e\s*[:.)]\s*(.+)$/i.exec(l))) q.e = m[1].slice(0, 600);
-    else if (q && !q.a.length) q.q += ' ' + l.slice(0, 300);
+    else if (q && !q.a.length && !q.m.length) q.q += ' ' + l.slice(0, 300);
     else if (q && q.e) q.e += ' ' + l.slice(0, 300);
   });
   push();
   return { qs: out.slice(0, 60), errs };
 }
-function clUnparse(qs){ return (qs || []).map(q => 'Q: ' + q.q + '\n' + q.a.map((a, i) => (i === q.c ? '* ' : '- ') + a).join('\n') + (q.e ? '\nE: ' + q.e : '')).join('\n\n'); }
+function clUnparse(qs){ return (qs || []).map(q => 'Q: ' + q.q + '\n' + ((Array.isArray(q.m) && q.m.length > 0) ? q.m.map(x => '+ ' + x).join('\n') : q.a.map((a, i) => (i === q.c ? '* ' : '- ') + a).join('\n')) + (q.e ? '\nE: ' + q.e : '')).join('\n\n'); }
+function clMcq(s){ return (s && s.qs || []).filter(q => Array.isArray(q.a) && q.a.length >= 2); }
+function clRecallN(s){ return (s && s.qs || []).filter(q => (Array.isArray(q.m) && q.m.length > 0)).length; }
 function clShuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 /* ---------- views ---------- */
@@ -141,19 +144,25 @@ function clYest(){ const d = new Date(todayStr() + 'T12:00:00'); d.setDate(d.get
 function clViewPlay(){
   const host = clHost(), me = clMyScore();
   if (CL.edit) return clViewEdit();
-  const sets = CL.sets.length ? '<ul class="cl-sets">' + CL.sets.map((s, i) => { const b = (me.best || {})[s.id];
-      return '<li class="card cl-set" style="--c:' + CL_COL[i % 4] + '"><div class="grow"><h3>' + esc(s.t) + '</h3><p class="small muted" style="margin:2px 0 0">' + (s.qs || []).length + ' ' + clL('questions', 'ข้อ') + (b != null ? ' · ' + clL('your best ', 'ดีที่สุด ') + b + '%' : '') + (s.by ? ' · ' + clL('by ', 'โดย ') + esc(s.by) : '') + '</p></div>' +
-        '<div class="cl-setb"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + s.id + '">' + clL('Practise', 'ฝึก') + '</button>' + (host ? '<button type="button" class="btn" data-act="cl-live-start" data-v="' + s.id + '">' + clL('Start live quiz', 'เริ่มควิซสด') + '</button><button type="button" class="linkbtn small" data-act="cl-edit" data-v="' + s.id + '">' + clL('Edit', 'แก้ไข') + '</button>' : '') + '</div></li>'; }).join('') + '</ul>'
-    : '<section class="card"><p class="muted" style="margin:0">' + (host ? clL('No question sets yet. Add the first one.', 'ยังไม่มีชุดคำถาม เพิ่มชุดแรกได้เลย') : clL('No question sets yet. The owner will add some soon.', 'ยังไม่มีชุดคำถาม เจ้าของห้องจะเพิ่มเร็ว ๆ นี้')) + '</p></section>';
-  return '<section class="cl-how small muted">' + clL('Practise any time: 10 points for each right answer, plus a bonus for answers in a row. Play on different days to build your streak.', 'ฝึกได้ทุกเวลา: ตอบถูกได้ 10 คะแนน และได้โบนัสเมื่อตอบถูกติดกัน เล่นต่างวันเพื่อสร้างสถิติต่อเนื่อง') + '</section>' + sets +
-    (host ? '<button type="button" class="btn" data-act="cl-edit" data-v="new" style="align-self:flex-start">+ ' + clL('Add a question set', 'เพิ่มชุดคำถาม') + '</button>' : '');
+  if (CL.imp) return clViewImport();
+  const tf = CL.tf || 'all', kf = CL.kf || 'all', tags = [...new Set(CL.sets.map(x => x.g).filter(Boolean))], kinds = [...new Set(CL.sets.map(x => x.k || 'own'))];
+  const list = CL.sets.filter(x => (tf === 'all' || x.g === tf) && (kf === 'all' || (x.k || 'own') === kf));
+  const KN = { rc: clL('Written', 'เขียนตอบ'), qf: clL('Quick-fire', 'ปรนัย'), laq: clL('Long answers', 'คำถามยาว'), own: clL('Other', 'อื่น ๆ') };
+  const sets = list.length ? '<ul class="cl-sets">' + list.map((s, i) => { const b = (me.best || {})[s.id], mc = clMcq(s).length, rc = clRecallN(s);
+      return '<li class="card cl-set" style="--c:' + CL_COL[(s.k === 'qf' ? 1 : i) % 4] + '"><div class="grow"><h3>' + esc(s.t) + '</h3><p class="small muted" style="margin:2px 0 0">' + (s.qs || []).length + ' ' + clL('questions', 'ข้อ') + ' · ' + (rc && mc ? clL('mixed', 'ผสม') : rc ? clL('written answers', 'เขียนตอบ') : clL('quick-fire', 'ปรนัย')) + (b != null ? ' · ' + clL('your best ', 'ดีที่สุด ') + b + '%' : '') + '</p></div>' +
+        '<div class="cl-setb"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + s.id + '">' + clL('Play', 'เล่น') + '</button>' + (host && mc ? '<button type="button" class="btn" data-act="cl-live-start" data-v="' + s.id + '">' + clL('Live quiz', 'ควิซสด') + '</button>' : '') + (host ? '<button type="button" class="linkbtn small" data-act="cl-edit" data-v="' + s.id + '">' + clL('Edit', 'แก้ไข') + '</button>' : '') + '</div></li>'; }).join('') + '</ul>'
+    : '<section class="card"><p class="muted" style="margin:0">' + (host ? clL('No question sets yet. Import a spreadsheet or add a set yourself.', 'ยังไม่มีชุดคำถาม นำเข้าจากสเปรดชีตหรือเพิ่มชุดเอง') : clL('No question sets yet. The owner will add some soon.', 'ยังไม่มีชุดคำถาม เจ้าของห้องจะเพิ่มเร็ว ๆ นี้')) + '</p></section>';
+  return '<section class="cl-how small muted">' + clL('Quick-fire: 10 points per right answer. Written answers: reveal the mark scheme and tick what you got, 10 points per mark. Bonus for answers in a row; play on different days to build your streak.', 'ปรนัย: ตอบถูกได้ 10 คะแนน เขียนตอบ: เปิดเฉลยแล้วติ๊กจุดที่ได้ จุดละ 10 คะแนน ได้โบนัสเมื่อทำได้ติดกัน เล่นต่างวันเพื่อสร้างสถิติต่อเนื่อง') + '</section>' +
+    (tags.length > 1 ? '<div class="chips">' + [['all', clL('All topics', 'ทุกหัวข้อ')]].concat(tags.map(t => [t, t])).map(t => '<button type="button" class="chip" data-act="cl-tf" data-v="' + esc(t[0]) + '" aria-pressed="' + (tf === t[0]) + '">' + esc(t[1]) + '</button>').join('') + '</div>' : '') +
+    (kinds.length > 1 ? '<div class="chips">' + [['all', clL('All types', 'ทุกแบบ')]].concat(['rc', 'qf', 'laq', 'own'].filter(k => kinds.includes(k)).map(k => [k, KN[k]])).map(t => '<button type="button" class="chip" data-act="cl-kf" data-v="' + t[0] + '" aria-pressed="' + (kf === t[0]) + '">' + esc(t[1]) + '</button>').join('') + '</div>' : '') + sets +
+    (host ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="cl-imp">' + clL('Import from a spreadsheet', 'นำเข้าจากสเปรดชีต') + '</button><button type="button" class="btn ghost" data-act="cl-edit" data-v="new">+ ' + clL('Write a set', 'เขียนชุดคำถาม') + '</button></div>' : '');
 }
 function clViewEdit(){
   const E = CL.edit, p = clParse(E.txt);
   return '<section class="card stack cl-edit"><div class="card-h"><h2>' + (E.id === 'new' ? clL('New question set', 'ชุดคำถามใหม่') : clL('Edit question set', 'แก้ไขชุดคำถาม')) + '</h2></div>' +
     '<label class="f">' + clL('Title', 'ชื่อชุด') + '<input id="cl-st" maxlength="80" value="' + esc(E.t || '') + '" placeholder="' + clL('e.g. Integration by parts', 'เช่น Integration by parts') + '"></label>' +
     '<label class="f">' + clL('Questions', 'คำถาม') + '<textarea id="cl-sq" rows="14" spellcheck="false" placeholder="Q: What is $\\frac{d}{dx}\\sin x$?\n* $\\cos x$\n- $-\\cos x$\n- $\\sin x$\nE: The derivative of sine is cosine.">' + esc(E.txt || '') + '</textarea></label>' +
-    '<p class="small muted" style="margin:0">' + clL('Start each question with Q:, put each answer on its own line starting with - , mark the right one with * instead, and add E: for an optional explanation. Use $…$ for maths. Up to 4 answers and 60 questions.', 'ขึ้นต้นคำถามด้วย Q: คำตอบแต่ละข้อขึ้นบรรทัดใหม่ด้วย - และใช้ * แทนสำหรับข้อที่ถูก เพิ่ม E: สำหรับคำอธิบาย ใช้ $…$ สำหรับคณิตศาสตร์ สูงสุด 4 คำตอบ และ 60 ข้อ') + '</p>' +
+    '<p class="small muted" style="margin:0">' + clL('Start each question with Q:. For multiple choice, put each answer on its own line starting with - and mark the right one with * instead. For a written-answer question, list the mark points on lines starting with + (players tick the points they got). Add E: for an optional explanation and use $…$ for maths. Up to 4 choices, 12 mark points and 60 questions.', 'ขึ้นต้นคำถามด้วย Q: สำหรับปรนัย ใส่คำตอบแต่ละข้อขึ้นต้นด้วย - และใช้ * สำหรับข้อที่ถูก สำหรับคำถามเขียนตอบ ใส่จุดให้คะแนนขึ้นต้นด้วย + (ผู้เล่นติ๊กจุดที่ตอบได้) เพิ่ม E: สำหรับคำอธิบาย และใช้ $…$ สำหรับคณิตศาสตร์ สูงสุด 4 ตัวเลือก 12 จุดให้คะแนน และ 60 ข้อ') + '</p>' +
     '<p class="small" style="margin:0" data-cl-sum>' + clEditSum(p) + '</p>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="cl-save-set">' + clL('Save set', 'บันทึกชุด') + '</button><button type="button" class="btn" data-act="cl-edit" data-v="">' + clL('Cancel', 'ยกเลิก') + '</button>' + (E.id !== 'new' ? '<button type="button" class="linkbtn small cl-danger" data-act="cl-del-set" data-v="' + E.id + '">' + clL('Delete set', 'ลบชุด') + '</button>' : '') + '</div></section>';
 }
@@ -164,27 +173,40 @@ document.addEventListener('input', e => { if (e.target && e.target.id === 'cl-sq
 function clViewSolo(){
   const S = CL.solo, q = S.qs[S.i];
   if (!q){
-    const pct = Math.round(100 * S.ok / S.qs.length);
+    const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0;
     return '<div class="stack cl-v"><section class="card stack cl-done">' + (S.party ? '' : (S.party = 1, typeof confetti === 'function' && pct >= 70 ? confetti('var(--primary)') : '')) + '<h1 style="margin:0">' + (pct === 100 ? clL('Perfect!', 'เต็ม!') : pct >= 70 ? clL('Great work', 'เยี่ยมมาก') : clL('Set finished', 'จบชุดแล้ว')) + '</h1>' +
-      '<div class="cl-big"><div><b>' + S.ok + '/' + S.qs.length + '</b><span>' + clL('correct', 'ถูก') + '</span></div><div><b>+' + S.pts + '</b><span>' + clL('points', 'คะแนน') + '</span></div><div><b>' + (S.res ? S.res.st : '…') + '🔥</b><span>' + clL('day streak', 'วันต่อเนื่อง') + '</span></div></div>' +
+      '<div class="cl-big"><div><b>' + S.mk + '/' + S.mt + '</b><span>' + clL('marks', 'คะแนนเก็บ') + '</span></div><div><b>+' + S.pts + '</b><span>' + clL('points', 'คะแนน') + '</span></div><div><b>' + (S.res ? S.res.st : '…') + '🔥</b><span>' + clL('day streak', 'วันต่อเนื่อง') + '</span></div></div>' +
       (S.res && S.res.nb.length ? '<p style="margin:0">' + clL('New badge: ', 'เหรียญใหม่: ') + S.res.nb.map(b => '<span class="pill good">' + esc(clL(CL_BADGES[b][0], CL_BADGES[b][1])) + '</span>').join(' ') + '</p>' : '') +
+      (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul></details>' : '') +
       (S.saveErr ? '<p class="small cl-errl" style="margin:0">' + esc(S.saveErr) + '</p>' : '') +
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + S.sid + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn" data-act="cl-solo-x">' + clL('Back to class', 'กลับห้องเรียน') + '</button><button type="button" class="btn ghost" data-act="cl-tab" data-v="board">' + clL('Leaderboard', 'อันดับ') + '</button></div></section></div>';
+      '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + S.sid + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn" data-act="cl-solo-x">' + clL('Back to class', 'กลับห้องเรียน') + '</button><button type="button" class="btn ghost" data-act="cl-tab" data-v="board">' + clL('Leaderboard', 'อันดับ') + '</button></div></section></div>';
+  }
+  const top = '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span></div>' +
+    '<div class="cl-prog"><i style="width:' + (100 * S.i / S.qs.length) + '%"></i></div>' + '<section class="card cl-q"><p class="cl-qt">' + esc(q.q) + '</p>' + (q.r ? '<p class="small muted" style="margin:6px 0 0">' + q.m.length + ' ' + clL(q.m.length === 1 ? 'mark' : 'marks', 'คะแนน') + '</p>' : '') + '</section>';
+  if (q.r){
+    if (!S.reveal) return top + '<textarea id="cl-rc" class="cl-rc" rows="4" placeholder="' + clL('Type your answer, or answer in your head…', 'พิมพ์คำตอบ หรือคิดในใจ…') + '">' + esc(S.typed || '') + '</textarea><button type="button" class="btn primary cl-big-btn" data-act="cl-rc-show">' + clL('Show the mark scheme', 'ดูเฉลย') + '</button></div>';
+    const got = S.tick.size;
+    return top + (S.typed ? '<section class="card cl-mine"><div class="small muted">' + clL('Your answer', 'คำตอบของคุณ') + '</div><p style="margin:2px 0 0">' + esc(S.typed) + '</p></section>' : '') +
+      '<p class="small muted" style="margin:0">' + (S.done ? '' : clL('Tick each point you got' + (S.typed ? ' (we ticked the ones that match your words; check them)' : '') + '.', 'ติ๊กจุดที่คุณตอบได้' + (S.typed ? ' (ระบบติ๊กให้ตามคำที่ตรงกัน โปรดตรวจ)' : ''))) + '</p>' +
+      '<ul class="cl-mk">' + q.m.map((m, j) => '<li><button type="button" class="cl-mkb' + (S.tick.has(j) ? ' on' : '') + '" data-act="cl-rc-tick" data-v="' + j + '"' + (S.done ? ' disabled' : '') + ' aria-pressed="' + S.tick.has(j) + '"><span class="cl-box" aria-hidden="true">' + (S.tick.has(j) ? '✓' : '') + '</span><span class="grow">' + esc(m) + '</span></button></li>').join('') + '</ul>' +
+      (q.e ? '<p class="small" style="margin:0">' + esc(q.e) + '</p>' : '') +
+      (S.done ? '<section class="card stack cl-fb ' + (got === q.m.length ? 'ok' : got ? '' : 'bad') + '"><b>' + (got === q.m.length ? clL('Full marks! +', 'ได้เต็ม! +') + S.last : got ? clL(got + ' of ' + q.m.length + ' marks · +', 'ได้ ' + got + ' จาก ' + q.m.length + ' · +') + S.last : clL('No marks this time.', 'ครั้งนี้ยังไม่ได้คะแนน')) + '</b><button type="button" class="btn primary" data-act="cl-solo-next" style="align-self:flex-start">' + (S.i + 1 < S.qs.length ? clL('Next', 'ถัดไป') : clL('Finish', 'จบ')) + '</button></section>'
+        : '<button type="button" class="btn primary cl-big-btn" data-act="cl-rc-done">' + clL('I got ', 'ฉันได้ ') + got + '/' + q.m.length + '</button>') + '</div>';
   }
   const picked = S.pick != null;
-  return '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span></div>' +
-    '<div class="cl-prog"><i style="width:' + (100 * S.i / S.qs.length) + '%"></i></div>' +
-    '<section class="card cl-q"><p class="cl-qt">' + esc(q.q) + '</p></section>' +
-    '<div class="cl-ans">' + q.o.map((o, j) => { const cls = picked ? (o.k === q.c ? ' ok' : j === S.pick ? ' bad' : ' dim') : '';
+  return top + '<div class="cl-ans">' + q.o.map((o, j) => { const cls = picked ? (o.k === q.c ? ' ok' : j === S.pick ? ' bad' : ' dim') : '';
       return '<button type="button" class="cl-a' + cls + '" style="--c:' + CL_COL[j] + '" data-act="cl-solo-a" data-v="' + j + '"' + (picked ? ' disabled' : '') + '><span class="cl-shp" aria-hidden="true">' + CL_SHP[j] + '</span><span class="grow">' + esc(o.a) + '</span></button>'; }).join('') + '</div>' +
     (picked ? '<section class="card stack cl-fb ' + (S.right ? 'ok' : 'bad') + '"><b>' + (S.right ? clL('Correct! +', 'ถูก! +') + S.last : clL('Not quite.', 'ยังไม่ถูก')) + '</b>' + (q.e ? '<p style="margin:0">' + esc(q.e) + '</p>' : '') + '<button type="button" class="btn primary" data-act="cl-solo-next" style="align-self:flex-start">' + (S.i + 1 < S.qs.length ? clL('Next', 'ถัดไป') : clL('Finish', 'จบ')) + '</button></section>' : '') + '</div>';
 }
-function clPrep(q){ const o = clShuffle(q.a.map((a, k) => ({ a, k }))); return { q: q.q, e: q.e, c: q.c, o }; }
-
+function clPrep(q){ if ((Array.isArray(q.m) && q.m.length > 0)) return { q: q.q, e: q.e, m: q.m, r: 1 }; const o = clShuffle(q.a.map((a, k) => ({ a, k }))); return { q: q.q, e: q.e, c: q.c, o }; }
+/* pre-tick mark points whose key words appear in what the student typed */
+const CL_STOP = new Set('the a an and or of to in on for with by from at as is are be been was were it its this that these those which into than then so can may also more most less their there they them not no all any each other such some only very will would has have had do does did use used using allows allow'.split(' '));
+function clWords(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !CL_STOP.has(w)).map(w => w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '')); }
+function clAutoTick(typed, pts){ const have = new Set(clWords(typed)); const out = new Set(); if (!have.size) return out; pts.forEach((p, j) => { const w = [...new Set(clWords(p))]; if (!w.length) return; const hit = w.filter(x => have.has(x)).length; if (hit / w.length >= 0.5) out.add(j); }); return out; }
 /* ---------- live quiz ---------- */
 const CL_LT = 20; // seconds per question
 function clViewLive(){
-  const L = CL.live, set = CL.sets.find(s => s.id === L.sid), host = clHost(), me = clMe();
+  const L = CL.live, set0 = CL.sets.find(s => s.id === L.sid), set = set0 ? { ...set0, qs: clMcq(set0) } : null, host = clHost(), me = clMe();
   const mine = CL.ans.find(a => a.id === me && a.rid === L.rid), players = CL.ans.filter(a => a.rid === L.rid);
   const top = players.slice().sort((a, b) => (b.tot || 0) - (a.tot || 0));
   const lb = n => '<ol class="cl-lb">' + top.slice(0, n).map((a, i) => '<li' + (a.id === me ? ' class="me"' : '') + '><span class="cl-rk">' + (i + 1) + '</span><span class="grow">' + esc(a.n || '') + '</span><b>' + (a.tot || 0).toLocaleString() + '</b></li>').join('') + '</ol>';
@@ -251,7 +273,9 @@ async function clAct(act, v, b){
     switch (act){
       case 'cl-open': clOpen(v); window.scrollTo({ top: 0 }); return true;
       case 'cl-back': clStop(); CL.cid = null; CL.cls = null; CL.lv = null; CL.solo = null; CL.idx = null; render(); return true;
-      case 'cl-tab': CL.tab = v; CL.solo = null; CL.edit = null; render(); return true;
+      case 'cl-tab': CL.tab = v; CL.solo = null; CL.edit = null; CL.imp = null; render(); return true;
+      case 'cl-tf': CL.tf = v; render(); return true;
+      case 'cl-kf': CL.kf = v; render(); return true;
       case 'cl-bm': CL.bm = v; render(); return true;
       case 'cl-join-x': CL.join = null; render(); return true;
       case 'cl-forget': await clIdxSet(v, null); if ((CL.idx[v] || {}).st === 'wait') { try { await F.updateDoc(clRef('classes', v), new F.FieldPath('pend', me), F.deleteField()); } catch(e){} } CL.idx = null; render(); return true;
@@ -274,19 +298,31 @@ async function clAct(act, v, b){
       case 'cl-save-set': { const E = CL.edit, t = String(E.t || '').trim().slice(0, 80), p = clParse(E.txt); if (!t){ toast(clL('Give the set a title.', 'ตั้งชื่อชุดคำถาม')); return true; } if (!p.qs.length){ toast(clL('Add at least one complete question.', 'เพิ่มคำถามที่สมบูรณ์อย่างน้อย 1 ข้อ')); return true; } if (p.errs.length){ toast(p.errs[0]); return true; }
         const id = E.id === 'new' ? clCode(16).toLowerCase() : E.id; await F.setDoc(clRef('classes', CL.cid, 'sets', id), { t, qs: p.qs, by: clName(), at: Date.now() }); CL.edit = null; toast(clL('Set saved.', 'บันทึกชุดแล้ว')); render(); return true; }
       case 'cl-del-set': if (!confirmInline(b, clL('Tap again to delete', 'แตะอีกครั้งเพื่อลบ'))) return true; await F.deleteDoc(clRef('classes', CL.cid, 'sets', v)); CL.edit = null; render(); return true;
-      case 'cl-solo': { const s = CL.sets.find(x => x.id === v); if (!s || !(s.qs || []).length) return true; CL.solo = { sid: s.id, qs: clShuffle(s.qs).map(clPrep), i: 0, ok: 0, pts: 0, run: 0, pick: null }; CL.tab = 'play'; render(); window.scrollTo({ top: 0 }); return true; }
-      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; if (S.right){ S.run++; S.ok++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; try { sfx('ok'); } catch(e){} } else { S.run = 0; try { sfx('no'); } catch(e){} } render(); return true; }
-      case 'cl-solo-next': { const S = CL.solo; S.i++; S.pick = null; if (S.i >= S.qs.length){ const pct = Math.round(100 * S.ok / S.qs.length), bd = []; if (!(clMyScore().b || []).includes('first')) bd.push('first'); if (pct === 100) bd.push('perfect');
+      case 'cl-solo': { const s = CL.sets.find(x => x.id === v); if (!s || !(s.qs || []).length) return true; CL.solo = { sid: s.id, qs: clShuffle(s.qs).slice(0, 15).map(clPrep), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; CL.tab = 'play'; render(); window.scrollTo({ top: 0 }); return true; }
+      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; S.mt++; if (S.right){ S.run++; S.mk++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; try { sfx('ok'); } catch(e){} } else { S.run = 0; S.miss.push(q.q); try { sfx('no'); } catch(e){} } render(); return true; }
+      case 'cl-rc-show': { const S = CL.solo, q = S.qs[S.i], t = (document.getElementById('cl-rc') || {}).value || ''; S.typed = t.trim().slice(0, 2000); S.reveal = true; S.tick = clAutoTick(S.typed, q.m); S.done = false; render(); return true; }
+      case 'cl-rc-tick': { const S = CL.solo; if (S.done) return true; const j = +v; if (S.tick.has(j)) S.tick.delete(j); else S.tick.add(j); render(); return true; }
+      case 'cl-rc-done': { const S = CL.solo, q = S.qs[S.i], got = S.tick.size, full = got === q.m.length; S.done = true; S.mt += q.m.length; S.mk += got;
+        if (full){ S.run++; } else S.run = 0; if (!full) S.miss.push(q.q);
+        S.last = got * 10 + (full ? 5 + Math.min(10, (S.run - 1) * 2) : 0); S.pts += S.last; try { sfx(full ? 'ok' : got ? 'ok' : 'no'); } catch(e){} render(); return true; }
+      case 'cl-solo-next': { const S = CL.solo; S.i++; S.pick = null; S.reveal = false; S.typed = ''; S.tick = new Set(); S.done = false; if (S.i >= S.qs.length){ const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0, bd = []; if (!(clMyScore().b || []).includes('first')) bd.push('first'); if (pct === 100) bd.push('perfect');
           render(); try { S.res = await clAddPoints(S.pts, { sid: S.sid, pct, b: bd }); } catch(e){ S.saveErr = clErr(e); } } render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-solo-x': CL.solo = null; render(); return true;
-      case 'cl-live-start': { const s = CL.sets.find(x => x.id === v); if (!s) return true; const rid = clCode(10).toLowerCase(); CL.lv = { rid, shown: Date.now() };
+      case 'cl-imp': CL.imp = { st: 'pick' }; render(); return true;
+      case 'cl-imp-x': CL.imp = null; render(); return true;
+      case 'cl-imp-go': { const I = CL.imp; if (!I || !I.plan) return true; I.st = 'saving'; I.n = 0; render();
+        const chosen = I.plan.filter((x, i) => I.on[i]);
+        for (const st of chosen){ const id = clCode(16).toLowerCase(); await F.setDoc(clRef('classes', CL.cid, 'sets', id), { t: st.t, g: st.g, k: st.k, qs: st.qs, by: clName(), at: Date.now() + (I.n++) }); render(); }
+        CL.imp = null; toast(clL(chosen.length + ' sets added.', 'เพิ่ม ' + chosen.length + ' ชุดแล้ว')); render(); return true; }
+      case 'cl-imp-t': { const I = CL.imp, i = +v; I.on[i] = !I.on[i]; render(); return true; }
+      case 'cl-live-start': { const s = CL.sets.find(x => x.id === v); if (!s || !clMcq(s).length) return true; const rid = clCode(10).toLowerCase(); CL.lv = { rid, shown: Date.now() };
         await F.setDoc(clRef('classes', CL.cid, 'live', 'now'), { sid: s.id, title: s.t, rid, st: 'lobby', qi: -1, host: me, at: Date.now() }); clTick(); render(); return true; }
       case 'cl-live-join': { CL.lv = { rid: CL.live.rid, shown: Date.now() }; clTick(); render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-live-in': { CL.lv = CL.lv || { rid: CL.live.rid, shown: Date.now() }; await clMyAns({ rid: CL.live.rid, n: clName(), tot: 0, qi: -1 }); return true; }
-      case 'cl-live-next': { const L = CL.live, s = CL.sets.find(x => x.id === L.sid); const n = L.st === 'lobby' ? 0 : L.qi + 1; if (CL.lv) CL.lv.auto = null;
+      case 'cl-live-next': { const L = CL.live, s = { qs: clMcq(CL.sets.find(x => x.id === L.sid)) }; const n = L.st === 'lobby' ? 0 : L.qi + 1; if (CL.lv) CL.lv.auto = null;
         if (n >= (s.qs || []).length) await clLive({ st: 'end' }); else await clLive({ st: 'q', qi: n, t: Date.now() }); return true; }
       case 'cl-live-rev': if (CL.lv) CL.lv.auto = CL.live.qi; await clLive({ st: 'rev' }); return true;
-      case 'cl-live-a': { const L = CL.live, s = CL.sets.find(x => x.id === L.sid), q = s.qs[L.qi], mine = CL.ans.find(a => a.id === me && a.rid === L.rid); if (!mine || mine.qi === L.qi || L.st !== 'q') return true;
+      case 'cl-live-a': { const L = CL.live, s = { qs: clMcq(CL.sets.find(x => x.id === L.sid)) }, q = s.qs[L.qi], mine = CL.ans.find(a => a.id === me && a.rid === L.rid); if (!mine || mine.qi === L.qi || L.st !== 'q') return true;
         const ms = Date.now() - (CL.lv && CL.lv.shown || Date.now()), ok = +v === q.c, pts = ok ? Math.round(500 + 500 * Math.max(0, 1 - ms / (CL_LT * 1000))) : 0;
         try { sfx(ok ? 'ok' : 'tap'); } catch(e){}
         await clMyAns({ rid: L.rid, n: mine.n || clName(), qi: L.qi, a: +v, ok, pts, tot: (mine.tot || 0) + pts }); return true; }
@@ -317,3 +353,128 @@ async function clForm(kind, f){
   return false;
 }
 function confirmInline(b, txt){ if (!b) return true; if (b.dataset.armed === '1') return true; b.dataset.armed = '1'; const o = b.innerHTML; b.textContent = txt; setTimeout(() => { if (b.isConnected){ b.dataset.armed = ''; b.innerHTML = o; } }, 3500); return false; }
+
+/* ---------- import a spreadsheet (.xlsx or .csv) into question sets ----------
+   Columns are found by their headers: Question, Answer (mark points written "1. …; 2. …") and an optional Topic.
+   Written-answer sets are made per topic; short answers also become quick-fire multiple choice for live quizzes,
+   with wrong options taken from other answers in the same topic. The file is read on the device: only the sets are saved. */
+async function clUnzip(buf, want){
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), out = {};
+  let e = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--){ if (dv.getUint32(i, true) === 0x06054b50){ e = i; break; } }
+  if (e < 0) throw new Error('not a zip');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  for (let k = 0; k < n; k++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (!want(name)) continue;
+    const ds = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = u8.subarray(ds, ds + csz);
+    if (meth === 0) out[name] = raw;
+    else if (meth === 8) out[name] = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  }
+  return out;
+}
+async function clReadXlsx(buf){
+  const f = await clUnzip(buf, n => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const X = t => new DOMParser().parseFromString(new TextDecoder().decode(t), 'application/xml');
+  const ss = f['xl/sharedStrings.xml'] ? [...X(f['xl/sharedStrings.xml']).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+  let sheet = null;
+  try { const wb = X(f['xl/workbook.xml']), first = wb.getElementsByTagName('sheet')[0], rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const rel = [...X(f['xl/_rels/workbook.xml.rels']).getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid); if (rel) sheet = 'xl/' + rel.getAttribute('Target').replace(/^\/?xl\//, '').replace(/^\//, ''); } catch(e){}
+  if (!sheet || !f[sheet]) sheet = Object.keys(f).filter(n => /worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
+  if (!sheet) throw new Error('no sheet');
+  const col = r => { let n = 0; for (const ch of r.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  return [...X(f[sheet]).getElementsByTagName('row')].map(row => { const a = []; [...row.getElementsByTagName('c')].forEach(c => { const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], r = c.getAttribute('r');
+      const val = t === 's' ? ss[+(v && v.textContent)] : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent).join('') : v ? v.textContent : ''; a[r ? col(r) : a.length] = val == null ? '' : String(val); }); return a; });
+}
+function clReadCsv(txt){
+  const rows = [], d = txt.indexOf('\t') > -1 && txt.indexOf(',') === -1 ? '\t' : ','; let row = [], cur = '', q = false;
+  for (let i = 0; i < txt.length; i++){ const ch = txt[i];
+    if (q){ if (ch === '"' && txt[i + 1] === '"'){ cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === d){ row.push(cur); cur = ''; } else if (ch === '\n' || ch === '\r'){ if (ch === '\r' && txt[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += ch; }
+  if (cur || row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+function clRows(rows){
+  rows = rows.filter(r => r && r.some(c => String(c || '').trim()));
+  if (!rows.length) return [];
+  const h = rows[0].map(c => String(c || '').toLowerCase().trim());
+  let qi = h.findIndex(c => /question|prompt/.test(c)), ai = h.findIndex(c => /answer|mark|solution/.test(c)), ti = h.findIndex(c => /topic|chapter|section|unit/.test(c));
+  let body = rows.slice(1);
+  if (qi < 0 || ai < 0){ body = rows; const numFirst = rows.slice(0, 5).every(r => /^\d+$/.test(String(r[0] || '').trim())); qi = numFirst ? 1 : 0; ai = qi + 1; ti = (rows[0].length > ai + 1) ? ai + 1 : -1; }
+  return body.map(r => ({ q: String(r[qi] || '').trim(), a: String(r[ai] || '').trim(), t: ti >= 0 ? String(r[ti] || '').trim() : '' })).filter(x => x.q && x.a);
+}
+function clTopic(t){
+  let s = String(t || '').replace(/\s+/g, ' ').trim(); const laq = /^LAQ\b\s*:?\s*/i.test(s); s = s.replace(/^LAQ\b\s*:?\s*/i, '');
+  const m = /^(\d+(?:\.\d+)?)(?:\s*\/\s*\d+(?:\.\d+)?)*\s*:?\s*(.*)$/.exec(s), num = m ? m[1] : '', name = ((m ? m[2] : s) || s || 'Questions').replace(/^the\s+/i, '');
+  const nm = name.replace(/\b\w/, c => c.toUpperCase());
+  return { laq, num, name: nm, key: num + '|' + nm.toLowerCase().replace(/\bthe\b/g, '').replace(/\s+/g, ' ').trim(), ch: num ? num.split('.')[0] : '' };
+}
+function clClean(t){ return String(t || '').replace(/\r/g, '').replace(/[ \t\u00a0]+/g, ' ').trim(); }
+function clPoints(a){
+  const t = clClean(a);
+  const parts = t.replace(/(^|[;,\n]|\.\s)\s*\d{1,2}[.)]\s+/g, '$1\u0001').split('\u0001').map(x => x.trim().replace(/[;,]$/, '').trim()).filter(Boolean);
+  return (parts.length ? parts : [t]).slice(0, 12).map(x => x.slice(0, 300));
+}
+function clChunks(a, size){ const k = Math.ceil(a.length / size), per = Math.ceil(a.length / k), out = []; for (let i = 0; i < a.length; i += per) out.push(a.slice(i, i + per)); return out; }
+function clNumCmp(a, b){ const pa = (a || '99').split('.').map(Number), pb = (b || '99').split('.').map(Number); return (pa[0] - pb[0]) || ((pa[1] || 0) - (pb[1] || 0)); }
+function clPlan(items){
+  const topics = new Map();
+  items.forEach(it => { const T = clTopic(it.t); const k = (T.laq ? 'L' : 'S') + T.key; if (!topics.has(k)) topics.set(k, { ...T, items: [] }); topics.get(k).items.push({ q: clClean(it.q).slice(0, 600), m: clPoints(it.a) }); });
+  const all = [...topics.values()].sort((a, b) => clNumCmp(a.num, b.num) || a.name.localeCompare(b.name));
+  const sets = [], chName = c => c ? clL('Topic ', 'หัวข้อ ') + c : clL('Other', 'อื่น ๆ');
+  // written-answer sets: one topic each, small neighbouring topics joined, at most 30 questions
+  let cur = null; const flush = () => { if (cur && cur.qs.length){ sets.push({ t: cur.names.join(' · ').slice(0, 78), g: chName(cur.ch), k: 'rc', qs: cur.qs.map(x => ({ q: x.q, m: x.m })) }); } cur = null; };
+  all.filter(T => !T.laq).forEach(T => { if (cur && (cur.ch !== T.ch || cur.qs.length + T.items.length > 30 || cur.qs.length >= 8)) flush(); if (!cur) cur = { ch: T.ch, names: [], qs: [] }; cur.names.push((T.num ? T.num + ' ' : '') + T.name); T.items.forEach(x => { if (cur.qs.length >= 30){ flush(); cur = { ch: T.ch, names: [(T.num ? T.num + ' ' : '') + T.name + ' (cont.)'], qs: [] }; } cur.qs.push(x); }); });
+  flush();
+  // long-answer questions: one set per chapter
+  const lq = all.filter(T => T.laq); [...new Set(lq.map(T => T.ch))].forEach(c => { const ch = clChunks(lq.filter(T => T.ch === c).flatMap(T => T.items), 30); ch.forEach((qs, i) => sets.push({ t: clL('Long answers · ', 'คำถามยาว · ') + chName(c) + (ch.length > 1 ? ' (' + (i + 1) + ')' : ''), g: chName(c), k: 'laq', qs })); });
+  // quick-fire multiple choice from short answers
+  const short = all.filter(T => !T.laq).flatMap(T => T.items.filter(x => x.m.length <= 2 && x.m.join('; ').length <= 120).map(x => ({ ...x, ans: x.m.join('; '), tk: T.key, ch: T.ch })));
+  const sim = (a, b) => { const A = new Set(clWords(a)), B = clWords(b); if (!A.size || !B.length) return 0; return B.filter(w => A.has(w)).length / Math.max(A.size, B.length); };
+  [...new Set(short.map(x => x.ch))].forEach(c => {
+    const pool = short.filter(x => x.ch === c), qs = [], used = new Map();
+    pool.forEach(x => {
+      const ok = y => y !== x && y.ans.toLowerCase() !== x.ans.toLowerCase() && sim(x.ans, y.ans) < 0.5 && y.ans.length >= x.ans.length * 0.4 && y.ans.length <= x.ans.length * 2.5 + 20;
+      const byN = l => l.sort((p, q) => (Math.abs(p.m.length - x.m.length) - Math.abs(q.m.length - x.m.length)) || ((used.get(p.ans) || 0) - (used.get(q.ans) || 0)));
+      const near = byN(clShuffle(pool.filter(y => y.tk === x.tk && ok(y)))), far = byN(clShuffle(pool.filter(y => y.tk !== x.tk && ok(y))));
+      const ds = []; for (const y of near.concat(far)){ if (ds.length >= 3) break; if (!ds.some(d => d.toLowerCase() === y.ans.toLowerCase() || sim(d, y.ans) >= 0.5)) ds.push(y.ans); }
+      if (ds.length < 3) return; ds.forEach(d => used.set(d, (used.get(d) || 0) + 1));
+      const c0 = Math.floor(Math.random() * 4), a = ds.slice(); a.splice(c0, 0, x.ans);
+      qs.push({ q: x.q, a: a.map(s => s.slice(0, 240)), c: c0, e: '' });
+    });
+    const ch = clChunks(qs, 25); ch.forEach((part, i) => sets.push({ t: clL('Quick-fire · ', 'ปรนัย · ') + chName(c) + (ch.length > 1 ? ' (' + (i + 1) + ')' : ''), g: chName(c), k: 'qf', qs: part }));
+  });
+  return { sets, nq: items.length, nt: all.length };
+}
+function clViewImport(){
+  const I = CL.imp;
+  if (I.st === 'saving') return '<section class="card stack"><h2 style="margin:0">' + clL('Adding sets…', 'กำลังเพิ่มชุด…') + '</h2><p class="muted" style="margin:0">' + I.n + ' / ' + I.plan.filter((x, i) => I.on[i]).length + '</p></section>';
+  if (I.st === 'plan'){
+    const on = I.on.filter(Boolean).length;
+    return '<section class="card stack"><div class="card-h"><h2>' + clL('Ready to add', 'พร้อมเพิ่ม') + '</h2><span class="small muted">' + esc(I.file) + '</span></div>' +
+      '<p style="margin:0">' + clL(I.nq + ' questions in ' + I.nt + ' topics became ' + I.plan.length + ' sets. Untick any you don’t want.', I.nq + ' คำถามใน ' + I.nt + ' หัวข้อ กลายเป็น ' + I.plan.length + ' ชุด เอาเครื่องหมายออกถ้าไม่ต้องการ') + '</p>' +
+      '<ul class="cl-impl">' + I.plan.map((st, i) => '<li><button type="button" class="cl-mkb' + (I.on[i] ? ' on' : '') + '" data-act="cl-imp-t" data-v="' + i + '" aria-pressed="' + !!I.on[i] + '"><span class="cl-box" aria-hidden="true">' + (I.on[i] ? '✓' : '') + '</span><span class="grow"><b>' + esc(st.t) + '</b><span class="small muted"> · ' + st.qs.length + ' ' + (st.k === 'qf' ? clL('quick-fire', 'ปรนัย') : st.k === 'laq' ? clL('long answers', 'คำถามยาว') : clL('written answers', 'เขียนตอบ')) + '</span></span></button></li>').join('') + '</ul>' +
+      '<p class="small muted" style="margin:0">' + clL('Quick-fire wrong options are other answers from the same topic. Check a couple before a live quiz; you can edit any set afterwards.', 'ตัวเลือกผิดของปรนัยมาจากคำตอบอื่นในหัวข้อเดียวกัน ตรวจสักสองสามข้อก่อนเล่นควิซสด แก้ไขชุดได้ภายหลัง') + '</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="cl-imp-go"' + (on ? '' : ' disabled') + '>' + clL('Add ' + on + ' sets to this class', 'เพิ่ม ' + on + ' ชุดในห้องนี้') + '</button><button type="button" class="btn" data-act="cl-imp-x">' + clL('Cancel', 'ยกเลิก') + '</button></div></section>';
+  }
+  return '<section class="card stack"><div class="card-h"><h2>' + clL('Import from a spreadsheet', 'นำเข้าจากสเปรดชีต') + '</h2></div>' +
+    '<p style="margin:0">' + clL('Choose an Excel (.xlsx) or CSV file with a Question column, an Answer column and, if you like, a Topic column. Write answers as mark points: “1. …; 2. …”.', 'เลือกไฟล์ Excel (.xlsx) หรือ CSV ที่มีคอลัมน์คำถาม คำตอบ และหัวข้อ (ถ้ามี) เขียนคำตอบเป็นจุดให้คะแนน: “1. …; 2. …”') + '</p>' +
+    '<label class="btn primary cl-file"><input type="file" id="cl-file" accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>' + clL('Choose file', 'เลือกไฟล์') + '</label>' +
+    (I.err ? '<p class="small cl-errl" style="margin:0">' + esc(I.err) + '</p>' : '') +
+    '<p class="small muted" style="margin:0">' + clL('The file is read on this device and isn’t uploaded; only the question sets are saved, and only this class’s members can see them.', 'ไฟล์ถูกอ่านบนอุปกรณ์นี้และไม่ได้อัปโหลด บันทึกเฉพาะชุดคำถาม และเฉพาะสมาชิกห้องนี้เท่านั้นที่เห็น') + '</p>' +
+    '<button type="button" class="linkbtn small" data-act="cl-imp-x" style="align-self:flex-start">' + clL('Cancel', 'ยกเลิก') + '</button></section>';
+}
+document.addEventListener('change', async e => {
+  const el = e.target; if (!el || el.id !== 'cl-file' || !el.files || !el.files[0] || !CL.imp) return;
+  const file = el.files[0]; CL.imp.err = '';
+  try {
+    if (file.size > 8e6) throw new Error(clL('That file is over 8 MB.', 'ไฟล์ใหญ่เกิน 8 MB'));
+    const rows = /\.xlsx$/i.test(file.name) ? await clReadXlsx(await file.arrayBuffer()) : clReadCsv(await file.text());
+    const items = clRows(rows);
+    if (!items.length) throw new Error(clL('No questions found. The sheet needs Question and Answer columns.', 'ไม่พบคำถาม ชีตต้องมีคอลัมน์คำถามและคำตอบ'));
+    const P = clPlan(items);
+    CL.imp = { st: 'plan', file: file.name, plan: P.sets, on: P.sets.map(() => true), nq: P.nq, nt: P.nt };
+  } catch(err){ CL.imp.err = err && err.message && !/zip|sheet/.test(err.message) ? err.message : clL('Couldn’t read that file. Save it as .xlsx or .csv and try again.', 'อ่านไฟล์ไม่ได้ บันทึกเป็น .xlsx หรือ .csv แล้วลองใหม่'); }
+  render();
+});
