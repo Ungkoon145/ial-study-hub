@@ -51,10 +51,10 @@ async function clRequest(inv){ const F = clF(), me = clMe(); await F.updateDoc(c
 
 /* ---------- open one class: watch the class, its sets, scores and live quiz ---------- */
 function clOpen(cid){
-  clStop(); CL.cid = cid; CL.cls = null; CL.sets = []; CL.scores = []; CL.live = null; CL.ans = []; CL.tab = 'play'; CL.solo = null; CL.edit = null; CL.mng = null; CL.err = '';
+  clStop(); CL.repOn = 0; CL.reps = []; CL.goal = null; CL.br = null; CL.fixq = null; CL.goalEd = 0; CL.cid = cid; CL.cls = null; CL.sets = []; CL.scores = []; CL.live = null; CL.ans = []; CL.tab = 'play'; CL.solo = null; CL.edit = null; CL.mng = null; CL.err = '';
   const F = clF(), fs = FB.fs, rr = () => { if (route() === 'class') render(); };
-  CL.un.push(F.onSnapshot(clRef('classes', cid), s => { CL.cls = s.exists() ? s.data() : null; if (CL.cls && !CL.cls.m[clMe()]) { CL.cls = null; CL.err = clL('You’re no longer in this class.', 'คุณไม่ได้อยู่ในห้องเรียนนี้แล้ว'); } rr(); }, e => { CL.err = clErr(e); rr(); }));
-  CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'sets'), s => { CL.sets = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.g || '~').localeCompare(String(b.g || '~'), undefined, { numeric: true }) || ({ rc: 0, laq: 1, qf: 2 }[a.k] ?? 3) - ({ rc: 0, laq: 1, qf: 2 }[b.k] ?? 3) || (a.at || 0) - (b.at || 0)); rr(); }, () => {}));
+  CL.un.push(F.onSnapshot(clRef('classes', cid), s => { CL.cls = s.exists() ? s.data() : null; if (CL.cls && CL.cls.m && CL.cls.m[clMe()] && clHost() && !CL.repOn){ CL.repOn = 1; CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'reps'), r => { CL.reps = r.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {})); } if (CL.cls && !CL.cls.m[clMe()]) { CL.cls = null; CL.err = clL('You’re no longer in this class.', 'คุณไม่ได้อยู่ในห้องเรียนนี้แล้ว'); } rr(); }, e => { CL.err = clErr(e); rr(); }));
+  CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'sets'), s => { const all = s.docs.map(d => ({ id: d.id, ...d.data() })); CL.goal = all.find(x => x.id === '_goal') || null; CL.sets = all.filter(x => x.id !== '_goal').sort((a, b) => String(a.g || '~').localeCompare(String(b.g || '~'), undefined, { numeric: true }) || ({ rc: 0, laq: 1, qf: 2 }[a.k] ?? 3) - ({ rc: 0, laq: 1, qf: 2 }[b.k] ?? 3) || (a.at || 0) - (b.at || 0)); rr(); }, () => {}));
   CL.qst = {}; CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'qstat'), s => { CL.qst = {}; s.docs.forEach(d => { CL.qst[d.id] = d.data(); }); }, () => {}));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'scores'), s => { CL.scores = s.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {}));
   CL.un.push(F.onSnapshot(clRef('classes', cid, 'live', 'now'), s => { const was = CL.live && CL.live.qi; const pst = CL.live && CL.live.st; CL.live = s.exists() ? s.data() : null; if (CL.lv && CL.live && CL.live.st === 'rev' && pst === 'q') clSfx('reveal'); if (CL.live && CL.lv && (CL.lv.rid !== CL.live.rid || CL.live.qi !== was)) { if (CL.lv.rid !== CL.live.rid) CL.lv = null; else { CL.lv.pick = null; CL.lv.shown = Date.now(); } } rr(); }, () => {}));
@@ -71,7 +71,7 @@ async function clAddPoints(add, extra){
   const pts = (cur.pts || 0) + add, wkp = Object.assign({}, cur.wk || {}); wkp[wk] = (wkp[wk] || 0) + add;
   Object.keys(wkp).sort().slice(0, -8).forEach(k => delete wkp[k]);
   const b = new Set(cur.b || []); if (st >= 3) b.add('streak3'); if (st >= 7) b.add('streak7'); if (pts >= 500) b.add('pts500'); if (pts >= 2000) b.add('pts2000'); (extra && extra.b || []).forEach(x => b.add(x));
-  const best = Object.assign({}, cur.best || {}); if (extra && extra.sid != null) best[extra.sid] = Math.max(best[extra.sid] || 0, extra.pct || 0); if (extra && extra.set) Object.assign(best, extra.set);
+  const best = Object.assign({}, cur.best || {}); if (extra && extra.sid != null) best[extra.sid] = Math.max(best[extra.sid] || 0, extra.pct || 0); if (extra && extra.set) Object.assign(best, extra.set); Object.keys(best).filter(k => /^w_\d{4}-/.test(k)).sort().slice(0, -5).forEach(k => delete best[k]);
   const nb = [...b].filter(x => !(cur.b || []).includes(x));
   await F.setDoc(clRef('classes', CL.cid, 'scores', me), { n: clName(), pts, wk: wkp, st, last: t, b: [...b], best });
   return { st, nb };
@@ -136,6 +136,7 @@ function clViewClass(){
   if (!c) return '<div class="stack cl-v"><button type="button" class="linkbtn" data-act="cl-back">‹ ' + clL('All classes', 'ห้องเรียนทั้งหมด') + '</button><div class="card"><p class="muted" style="margin:0">' + esc(CL.err || clL('Opening class…', 'กำลังเปิดห้องเรียน…')) + '</p></div></div>';
   if (CL.solo) return clViewSolo();
   if (CL.pre) return clViewPre();
+  if (CL.br) return clViewBridge();
   if (CL.live && CL.live.st !== 'off' && (CL.lv || clHost())) return clViewLive();
   const host = clHost(), pend = Object.keys(c.pend || {}), mem = Object.keys(c.m || {}).length, me = clMyScore();
   const liveBan = CL.live && CL.live.st && CL.live.st !== 'off' && CL.live.st !== 'end' ? '<button type="button" class="cl-liveban" data-act="cl-live-join"><span class="cl-dot"></span><span class="grow"><b>' + clL('Live quiz now', 'ควิซสดกำลังเล่น') + '</b><span class="small">' + esc(CL.live.title || '') + '</span></span><span class="btn sm primary">' + clL('Join', 'เข้าร่วม') + '</span></button>' : '';
@@ -150,6 +151,7 @@ function clViewPlay(){
   const host = clHost(), me = clMyScore();
   if (CL.edit) return clViewEdit();
   if (CL.imp) return clViewImport();
+  if (CL.fixq && host) return clViewFixQ();
   if (CL.mng && host) return clViewManage();
   const vis = CL.sets.filter(x => host || !x.h), games = vis.filter(x => x.k === 'game'), plain = vis.filter(x => x.k !== 'game');
   if (games.length && !CL.prac) return clViewGame(games);
@@ -248,8 +250,8 @@ function clMissFor(g, ch){ const M = clMissAll(g.id), L = g.lv || []; return Obj
 function clSaveToday(g, G){
   try {
     const best = clMyScore().best || {}, L = g.lv || [], dues = L.map((l, i) => G.st[i] >= 1 ? best[clRk(g.id, i)] : null).filter(x => x != null);
-    const T = { cid: CL.cid, cn: CL.cls && CL.cls.n || '', gid: g.id, gt: g.t, dues, miss: clMissFor(g).length, next: G.next, nn: G.next >= 0 ? L[G.next].n : '', nm: G.next >= 0 ? clMins(L[G.next].qs.slice(0, 10)) : 0 };
-    const o = state.clToday || {}; if (JSON.stringify([o.cid, o.gid, o.gt, o.dues, o.miss, o.next, o.nn, o.cn]) !== JSON.stringify([T.cid, T.gid, T.gt, T.dues, T.miss, T.next, T.nn, T.cn])){ state.clToday = T; commitQuiet(); }
+    const T = { cid: CL.cid, cn: CL.cls && CL.cls.n || '', gid: g.id, gt: g.t, dues, miss: clMissFor(g).length, next: G.next, nn: G.next >= 0 ? L[G.next].n : '', nm: G.next >= 0 ? clMins(L[G.next].qs.slice(0, 10)) : 0, gl: CL.goal && CL.goal.n ? (() => { const X = clGoalStat(); return [X.total, X.target, X.wk]; })() : null };
+    const o = state.clToday || {}; if (JSON.stringify([o.cid, o.gid, o.gt, o.dues, o.miss, o.next, o.nn, o.cn, o.gl]) !== JSON.stringify([T.cid, T.gid, T.gt, T.dues, T.miss, T.next, T.nn, T.cn, T.gl])){ state.clToday = T; commitQuiet(); }
   } catch(e){}
 }
 
@@ -363,10 +365,13 @@ function clViewGame(games){
       '<span class="cl-lic" aria-hidden="true">' + (n ? (G.due[i] ? '↻' : '✓') : lock ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : cur ? '▶' : (i + 1)) + '</span>' +
       '<span class="cl-ltx"><b>' + esc(L[i].n) + '</b><span class="small">' + clL('Level ', 'ด่าน ') + (i + 1) + ' · ' + (L[i].qs || []).length + ' ' + clL('questions', 'ข้อ') + (lock ? ' · ' + clL('locked', 'ล็อกอยู่') : G.due[i] ? ' · <b class="cl-duet">' + clL('needs a refresh', 'ต้องทบทวน') + '</b>' : '') + '</span></span>' + (n ? clStarRow(n) : '') + '</button></li>'; };
   const list = chs.map(ch => { const idx = L.map((l, i) => i).filter(i => L[i].ch === ch), d = idx.filter(i => G.st[i] >= 1).length;
-    return '<h3 class="cl-lh"><span>' + esc(ch ? (/^\d/.test(ch) ? clL('Topic ', 'หัวข้อ ') + ch : ch) : clL('Levels', 'ด่าน')) + '</span><span class="small muted">' + d + '/' + idx.length + '</span></h3><ol class="cl-lrows">' + (G.fix[ch] ? '<li><button type="button" class="cl-lrow fix" data-act="cl-fix" data-v="' + esc(ch) + '"><span class="cl-lic" aria-hidden="true">!</span><span class="cl-ltx"><b>' + clL('Fix my mistakes', 'แก้ข้อที่ผิด') + '</b><span class="small">' + G.fix[ch] + ' ' + clL(G.fix[ch] === 1 ? 'question' : 'questions', 'ข้อ') + ' · ' + clL('only you can see these', 'เห็นได้เฉพาะคุณ') + '</span></span></button></li>' : '') + idx.map(row).join('') + '</ol>'; }).join('');
+    return '<h3 class="cl-lh"><span>' + esc(ch ? (/^\d/.test(ch) ? clL('Topic ', 'หัวข้อ ') + ch : ch) : clL('Levels', 'ด่าน')) + '</span><span class="small muted">' + d + '/' + idx.length + '</span></h3><ol class="cl-lrows">' + (G.fix[ch] ? '<li><button type="button" class="cl-lrow fix" data-act="cl-fix" data-v="' + esc(ch) + '"><span class="cl-lic" aria-hidden="true">!</span><span class="cl-ltx"><b>' + clL('Fix my mistakes', 'แก้ข้อที่ผิด') + '</b><span class="small">' + G.fix[ch] + ' ' + clL(G.fix[ch] === 1 ? 'question' : 'questions', 'ข้อ') + ' · ' + clL('only you can see these', 'เห็นได้เฉพาะคุณ') + '</span></span></button></li>' : '') + idx.map(row).join('') + (() => { const all = d === idx.length;
+      return '<li><button type="button" class="cl-lrow exam' + (all ? '' : ' soon') + '" data-act="cl-br" data-v="' + esc(ch) + '"><span class="cl-lic" aria-hidden="true">' + (all ? '✎' : '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>') + '</span><span class="cl-ltx"><b>' + clL('Exam practice', 'ฝึกแบบข้อสอบ') + '</b><span class="small">' + (all ? clL('Real exam-style questions on this topic', 'คำถามแบบข้อสอบจริงของหัวข้อนี้') : clL('Opens when you clear every level above (' + d + '/' + idx.length + ')', 'เปิดเมื่อผ่านทุกด่านข้างบน (' + d + '/' + idx.length + ')')) + '</span></span></button></li>'; })() + '</ol>'; }).join('');
   const key = g.id + ':' + G.next; if (CL.lscroll !== key){ CL.lscroll = key; setTimeout(() => { const box = document.querySelector('.cl-lvlist'), r = box && box.querySelector('.cl-lrow.cur'); if (box && r && box.scrollHeight > box.clientHeight + 4) box.scrollTop = r.offsetTop - box.offsetTop - 80; }, 40); }
   if (CL.pop) setTimeout(() => { CL.pop = null; }, 1600);
-  return '<div class="stack cl-game">' +
+  const nRep = host ? new Set((CL.reps || []).map(r => r.s + '|' + r.k)).size : 0;
+  return '<div class="stack cl-game">' + clGoalCard() +
+    (nRep ? '<button type="button" class="cl-repban" data-act="cl-mng"><span class="cl-badge">' + nRep + '</span><span class="grow">' + clL(nRep === 1 ? 'A student reported a question' : 'Students reported ' + nRep + ' questions', 'นักเรียนรายงานคำถาม ' + nRep + ' ข้อ') + '</span><span class="btn sm">' + clL('Review', 'ตรวจดู') + '</span></button>' : '') +
     (games.length > 1 ? '<div class="chips">' + games.map(x => '<button type="button" class="chip" data-act="cl-game" data-v="' + x.id + '" aria-pressed="' + (x.id === g.id) + '">' + esc(x.t) + (x.h ? ' · ' + clL('hidden', 'ซ่อน') : '') + '</button>').join('') + '</div>' : '') +
     '<section class="card cl-ghead"><div class="grow"><div class="small muted">' + clL('Revision game', 'เกมทบทวน') + (g.h ? ' · <b>' + clL('hidden from students', 'ซ่อนจากนักเรียน') + '</b>' : '') + '</div><h2 style="margin:2px 0 6px">' + esc(g.t) + '</h2>' +
       '<div class="cl-gbar"><i style="width:' + (L.length ? 100 * G.done / L.length : 0) + '%"></i></div><p class="small" style="margin:6px 0 0"><b>' + G.done + '/' + L.length + '</b> ' + clL('levels', 'ด่าน') + ' · <b>' + G.stars + '/' + L.length * 3 + '</b> ★</p></div>' +
@@ -380,13 +385,132 @@ function clViewGame(games){
 function clSndOn(){ const m = (typeof prefs === 'function' && prefs().sfx) || 'off'; return m !== 'off'; }
 function clSndBtn(on){ return '<button type="button" class="btn sm ghost cl-snd" data-act="cl-snd" aria-pressed="' + on + '" aria-label="' + (on ? clL('Sound on. Turn off', 'เสียงเปิดอยู่ ปิดเสียง') : clL('Sound off. Turn on', 'เสียงปิดอยู่ เปิดเสียง')) + '" title="' + (on ? clL('Sound on', 'เปิดเสียง') : clL('Sound off', 'ปิดเสียง')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>' + (on ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="m16 9 5 6M21 9l-5 6"/>') + '</svg><span>' + (on ? clL('Sound on', 'เสียงเปิด') : clL('Sound off', 'เสียงปิด')) + '</span></button>'; }
 function clSfx(k, a){ try { if (typeof sfx === 'function') sfx(k, false, a); } catch(e){} }
+/* ---------- exam bridge: from class questions to real exam-style practice on the site ---------- */
+const CL_SYN = { cardiac: 'heart', heart: 'heart', circulation: 'heart', circulatory: 'heart', blood: 'heart', vessel: 'heart', artery: 'heart', vein: 'heart', haemoglobin: 'heart', hemoglobin: 'heart', atherosclerosis: 'cardiovascular', cvd: 'cardiovascular', risk: 'cardiovascular', obesity: 'cardiovascular', cholesterol: 'cardiovascular',
+  glucose: 'carbohydrate', starch: 'carbohydrate', glycogen: 'carbohydrate', cellulose: 'carbohydrate', sugar: 'carbohydrate', monosaccharide: 'carbohydrate', disaccharide: 'carbohydrate', polysaccharide: 'carbohydrate', lipid: 'lipid', triglyceride: 'lipid', phospholipid: 'lipid', fat: 'lipid', amino: 'protein', protein: 'protein',
+  lung: 'gas', alveoli: 'gas', alveolus: 'gas', fick: 'gas', ventilation: 'gas', membrane: 'membrane', osmosis: 'membrane', diffusion: 'membrane', transport: 'membrane', enzyme: 'enzyme', inhibitor: 'enzyme', dna: 'dna', replication: 'dna', nucleotide: 'nucleic', rna: 'nucleic', transcription: 'synthesis', translation: 'synthesis', codon: 'synthesis', mutation: 'mutation', inheritance: 'inheritance', allele: 'inheritance', genetic: 'inheritance', cystic: 'inheritance' };
+function clStemSet(t){ const out = new Set(); clWords(t).forEach(w => { out.add(w); if (CL_SYN[w]) out.add('#' + CL_SYN[w]); }); return out; }
+function clUnitList(){ try { return (typeof SUBJECTS !== 'undefined' ? SUBJECTS : []).flatMap(s => s.units.map(u => ({ c: u.c, l: u.l, n: u.n, s: s.name || s.short }))); } catch(e){ return []; } }
+function clGuessUnit(text){
+  const t = String(text || ''), code = /\b(W[A-Z]{2}\d{2})\b/i.exec(t); const U = clUnitList();
+  if (code && U.some(u => u.c === code[1].toUpperCase())) return code[1].toUpperCase();
+  const m = /unit\s*(\d+)/i.exec(t); if (!m) return '';
+  const subj = (typeof SUBJECTS !== 'undefined' ? SUBJECTS : []).find(s => new RegExp('\\b' + String(s.name || s.short).split(/\s+/)[0] + '\\b', 'i').test(t) && !(/further/i.test(t) && !/further/i.test(s.name)));
+  if (!subj) return ''; const u = subj.units.find(x => x.l === 'Unit ' + m[1]); return u ? u.c : '';
+}
+function clUnitName(c){ const u = typeof UNIT !== 'undefined' && UNIT[c]; return u ? (u.l + ' ' + u.n) : c; }
+function clTopicMatch(u, names){
+  const U = typeof UNIT !== 'undefined' && UNIT[u]; if (!U) return [];
+  const have = new Set(); names.forEach(n => clStemSet(String(n).replace(/^\s*[\d.]+\s*/, '')).forEach(w => have.add(w)));
+  return U.t.map((name, i) => { const w = clStemSet(name); let s = 0; w.forEach(x => { if (have.has(x)) s += x[0] === '#' ? 2 : 1; }); return { i, s }; }).filter(x => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 4).map(x => x.i).sort((a, b) => a - b);
+}
+function clBridgeTopic(u, i){
+  const U = UNIT[u], own = (typeof TQ_LIST !== 'undefined' ? TQ_LIST : []).filter(x => x.u === u && x.t === i), pr = own.filter(x => x.d < 4).length, ex = own.filter(x => x.d === 4).length, pk = (typeof pmtPacks === 'function' ? pmtPacks(u, i) : []);
+  if (!pr && !ex && !pk.length) return '';
+  return '<li class="cl-brt"><b>' + esc(U.t[i]) + '</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">' +
+    (pr ? '<button type="button" class="btn sm primary" data-act="cl-br-go" data-k="tq-start" data-u="' + u + '" data-t="' + i + '">' + clL('Practice questions (' + pr + ')', 'ข้อฝึก (' + pr + ')') + '</button>' : '') +
+    (ex ? '<button type="button" class="btn sm" data-act="cl-br-go" data-k="tq-exam" data-u="' + u + '" data-t="' + i + '">' + clL('Exam-style (' + ex + ')', 'แบบข้อสอบ (' + ex + ')') + '</button>' : '') +
+    (!pr && !ex ? '<span class="small muted">' + clL('Real exam questions below', 'ข้อสอบจริงอยู่ด้านล่าง') + '</span>' : '') + '</div></li>';
+}
+function clViewBridge(){
+  const g = CL.sets.find(x => x.id === CL.br.gid); if (!g){ CL.br = null; return clViewPlay(); }
+  const ch = CL.br.ch, L = g.lv || [], names = L.filter(l => l.ch === ch).map(l => l.n), u = g.u && typeof UNIT !== 'undefined' && UNIT[g.u] ? g.u : '', host = clHost();
+  const label = ch ? (/^\d/.test(ch) ? clL('Topic ', 'หัวข้อ ') + ch : ch) : clL('these levels', 'ด่านเหล่านี้');
+  let body;
+  if (!u) body = '<p style="margin:0">' + (host ? clL('Choose which unit this game covers, and each cleared topic will link to real exam-style practice for it.', 'เลือกยูนิตที่เกมนี้ครอบคลุม แล้วแต่ละหัวข้อที่ผ่านจะลิงก์ไปยังการฝึกแบบข้อสอบจริง') : clL('The class owner hasn’t said which unit this game covers yet.', 'เจ้าของห้องยังไม่ได้ระบุยูนิตของเกมนี้')) + '</p>' + (host ? clUnitSelect('cl-gu', g.id, '') : '');
+  else {
+    const idx = clTopicMatch(u, names), items = idx.map(i => clBridgeTopic(u, i)).filter(Boolean).join(''), seen = new Set(), packs = [];
+    idx.forEach(i => (typeof pmtPacks === 'function' ? pmtPacks(u, i) : []).forEach(x => { if (!seen.has(x.qp)){ seen.add(x.qp); packs.push(x); } }));
+    const packHtml = packs.length ? '<h2 style="margin:4px 0 0;font-size:1.05rem">' + clL('Real past-paper questions', 'ข้อสอบจริงจากข้อสอบเก่า') + '</h2><ul class="cl-brl">' + packs.map(x => '<li class="cl-brt"><b>' + esc(x.n) + '</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><a class="btn sm" href="' + esc(x.qp) + '" target="_blank" rel="noopener">' + clL('Questions', 'คำถาม') + ' ↗</a>' + (x.ms ? '<a class="btn sm" href="' + esc(x.ms) + '" target="_blank" rel="noopener">' + clL('Mark scheme', 'เฉลย') + ' ↗</a>' : '') + '</div>' + (x.note && !/subtopic/i.test(x.note) ? '<p class="small muted" style="margin:6px 0 0">' + esc(x.note) + '</p>' : '') + '</li>').join('') + '</ul><p class="small muted" style="margin:0">' + clL('Topic question packs from Physics & Maths Tutor, opened on their site.', 'ชุดคำถามตามหัวข้อจาก Physics & Maths Tutor เปิดบนเว็บไซต์ของเขา') + '</p>' : '';
+    const nPapers = typeof PAPERS !== 'undefined' && PAPERS[u] ? PAPERS[u].length : 0;
+    body = (items ? '<p class="small muted" style="margin:0">' + clL('Matched to the ' + clUnitName(u) + ' topics on this site:', 'จับคู่กับหัวข้อของ ' + clUnitName(u) + ' บนเว็บไซต์นี้:') + '</p><ul class="cl-brl">' + items + '</ul>' + packHtml
+      : '<p style="margin:0">' + clL('No single ' + clUnitName(u) + ' topic matches these levels, so here is practice for the whole unit.', 'ไม่มีหัวข้อเดียวใน ' + clUnitName(u) + ' ที่ตรงกับด่านเหล่านี้ จึงแสดงการฝึกทั้งยูนิต') + '</p>') +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="cl-br-go" data-k="goto-tq" data-u="' + u + '">' + clL('All ' + U_short(u) + ' topic questions', 'ข้อฝึกทุกหัวข้อของ ' + U_short(u)) + '</button>' + (nPapers ? '<button type="button" class="btn sm" data-act="cl-br-go" data-k="goto-papers" data-u="' + u + '">' + clL('Past papers (' + nPapers + ')', 'ข้อสอบเก่า (' + nPapers + ')') + '</button>' : '') + '</div>' +
+      '<p class="small muted" style="margin:0">' + clL('This practice is your own: it uses your private progress on the site, not the class.', 'การฝึกนี้เป็นของคุณเอง ใช้ความก้าวหน้าส่วนตัวบนเว็บไซต์ ไม่ใช่ของห้อง') + '</p>';
+  }
+  return '<div class="stack cl-v"><button type="button" class="linkbtn small" data-act="cl-br-x" style="align-self:flex-start">‹ ' + clL('Back to the tower', 'กลับไปที่หอคอย') + '</button>' +
+    '<section class="card stack cl-bridge"><div class="small muted">' + esc(g.t) + ' · ' + esc(label) + '</div><h1 style="margin:0">' + clL('Now try it exam-style', 'ลองทำแบบข้อสอบ') + '</h1>' +
+    '<p style="margin:0">' + clL('The game helps you remember. Exam marks come from applying it to real questions, so finish ' + label + ' with questions in the exam’s own style.', 'เกมช่วยให้จำได้ แต่คะแนนสอบมาจากการนำไปใช้กับคำถามจริง จบ' + label + 'ด้วยคำถามแบบข้อสอบ') + '</p>' + body + '</section></div>';
+}
+function U_short(u){ const x = typeof UNIT !== 'undefined' && UNIT[u]; return x ? x.l : u; }
+function clUnitSelect(cls, gid, cur){
+  const subs = typeof SUBJECTS !== 'undefined' ? SUBJECTS : [];
+  return '<label class="f cl-usel">' + clL('Unit for exam practice', 'ยูนิตสำหรับฝึกข้อสอบ') + '<select class="' + cls + '"' + (gid ? ' data-v="' + gid + '"' : '') + '><option value="">' + clL('Not set', 'ยังไม่ได้เลือก') + '</option>' +
+    subs.map(s => '<optgroup label="' + esc(s.name || s.short) + '">' + s.units.map(u => '<option value="' + u.c + '"' + (u.c === cur ? ' selected' : '') + '>' + esc(u.l + ' · ' + u.n) + '</option>').join('') + '</optgroup>').join('') + '</select></label>';
+}
+
+/* ---------- report a question ---------- */
+const CL_WHY = [['wrong', 'The answer is wrong', 'คำตอบผิด'], ['unclear', 'The question is unclear', 'คำถามไม่ชัด'], ['typo', 'Typo or formatting', 'พิมพ์ผิดหรือรูปแบบเพี้ยน'], ['other', 'Something else', 'อื่น ๆ']];
+function clRepPanel(S, q){
+  const R = S.rep, k = clKey(q.q);
+  if (S.repd && S.repd.has(k)) return '<p class="small cl-repok" role="status" style="margin:0">' + clL('Thanks. Your report went to the class owner and helpers.', 'ขอบคุณ รายงานถูกส่งถึงเจ้าของห้องและผู้ช่วยแล้ว') + '</p>';
+  if (!R) return '';
+  return '<section class="card stack cl-rep" aria-label="' + clL('Report this question', 'รายงานคำถามนี้') + '"><b>' + clL('What’s wrong with this question?', 'คำถามนี้มีปัญหาอะไร') + '</b><div class="chips">' +
+    CL_WHY.map(w => '<button type="button" class="chip" data-act="cl-rep-why" data-v="' + w[0] + '" aria-pressed="' + (R.why === w[0]) + '">' + clL(w[1], w[2]) + '</button>').join('') + '</div>' +
+    '<textarea id="cl-rep-note" rows="2" maxlength="300" placeholder="' + clL('Optional: what should it say? (the owner sees your name)', 'ไม่บังคับ: ควรเป็นอย่างไร (เจ้าของห้องจะเห็นชื่อคุณ)') + '">' + esc(R.note || '') + '</textarea>' +
+    '<div class="row" style="gap:8px"><button type="button" class="btn sm primary" data-act="cl-rep-send"' + (R.why ? '' : ' disabled') + '>' + clL('Send report', 'ส่งรายงาน') + '</button><button type="button" class="btn sm ghost" data-act="cl-rep-x">' + clL('Cancel', 'ยกเลิก') + '</button></div></section>';
+}
+function clFindQ(sid, lv, k){
+  const s = CL.sets.find(x => x.id === sid); if (!s) return null;
+  if (s.k === 'game'){ const levels = s.lv || []; const tryLv = i => { const qs = (levels[i] || {}).qs || []; const qi = qs.findIndex(q => clKey(q.q) === k); return qi >= 0 ? { s, lv: i, qi, q: qs[qi] } : null; };
+    if (lv != null){ const r = tryLv(lv); if (r) return r; } for (let i = 0; i < levels.length; i++){ const r = tryLv(i); if (r) return r; } return null; }
+  const qi = (s.qs || []).findIndex(q => clKey(q.q) === k); return qi >= 0 ? { s, lv: null, qi, q: s.qs[qi] } : null;
+}
+function clAgo(t){ const m = Math.round((Date.now() - (t || 0)) / 60000); return m < 1 ? clL('just now', 'เมื่อสักครู่') : m < 60 ? clL(m + ' min ago', m + ' นาทีที่แล้ว') : m < 1440 ? clL(Math.round(m / 60) + ' h ago', Math.round(m / 60) + ' ชม.ที่แล้ว') : clL(Math.round(m / 1440) + ' d ago', Math.round(m / 1440) + ' วันที่แล้ว'); }
+function clRepsHtml(){
+  const reps = (CL.reps || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0)); if (!reps.length) return '';
+  const groups = new Map(); reps.forEach(r => { const g = r.s + '|' + r.k; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
+  return '<section class="card stack cl-reps"><div class="card-h"><h2>' + clL('Question reports', 'รายงานคำถาม') + ' <span class="cl-badge">' + groups.size + '</span></h2></div><p class="small muted" style="margin:0">' + clL('Students flagged these. Fix the question, or dismiss the report if it’s fine.', 'นักเรียนแจ้งข้อเหล่านี้ แก้ไขคำถาม หรือปิดรายงานถ้าไม่มีปัญหา') + '</p><ul class="cl-repl">' +
+    [...groups.values()].map(rs => { const r = rs[0], f = clFindQ(r.s, r.lv, r.k), set = CL.sets.find(x => x.id === r.s);
+      const whys = [...new Set(rs.map(x => x.why))].map(w => { const W = CL_WHY.find(x => x[0] === w); return W ? clL(W[1], W[2]) : w; }).join(' · ');
+      return '<li><div class="cl-repq">' + esc(clMath(f ? f.q.q : r.q)) + '</div><div class="small"><b>' + esc(whys) + '</b>' + (rs.length > 1 ? ' · ' + clL(rs.length + ' reports', rs.length + ' รายงาน') : '') + '</div>' +
+        rs.filter(x => x.note).map(x => '<p class="small cl-repn">“' + esc(x.note) + '” <span class="muted">· ' + esc(x.n || '') + ', ' + clAgo(x.at) + '</span></p>').join('') +
+        '<div class="small muted">' + esc(set ? set.t : clL('Deleted set', 'ชุดที่ถูกลบ')) + (f && f.lv != null ? ' · ' + clL('Level ', 'ด่าน ') + (f.lv + 1) : '') + (rs.some(x => x.note) ? '' : ' · ' + esc(rs.map(x => x.n).filter(Boolean).join(', ')) + ', ' + clAgo(r.at)) + '</div>' +
+        '<div class="row" style="gap:8px;margin-top:6px">' + (f ? '<button type="button" class="btn sm primary" data-act="cl-rep-fix" data-v="' + esc(r.s + '|' + r.k + '|' + (r.lv == null ? '' : r.lv)) + '">' + clL('Fix question', 'แก้ไขคำถาม') + '</button>' : '<span class="small muted">' + clL('This question was changed or removed.', 'คำถามนี้ถูกแก้ไขหรือลบแล้ว') + '</span>') +
+        '<button type="button" class="btn sm ghost" data-act="cl-rep-del" data-v="' + esc(rs.map(x => x.id).join(',')) + '">' + clL('Dismiss', 'ปิดรายงาน') + '</button></div></li>'; }).join('') + '</ul></section>';
+}
+function clViewFixQ(){
+  const X = CL.fixq, f = clFindQ(X.sid, X.lv, X.k);
+  if (!f) return '<section class="card stack"><p style="margin:0">' + clL('This question was changed or removed.', 'คำถามนี้ถูกแก้ไขหรือลบแล้ว') + '</p><button type="button" class="btn" data-act="cl-fixq-x">' + clL('Back', 'กลับ') + '</button></section>';
+  const q = f.q, mc = Array.isArray(q.a) && q.a.length >= 2;
+  return '<section class="card stack cl-fixq"><div class="card-h"><h2>' + clL('Fix question', 'แก้ไขคำถาม') + '</h2><span class="small muted">' + esc(f.s.t) + (f.lv != null ? ' · ' + clL('Level ', 'ด่าน ') + (f.lv + 1) : '') + '</span></div>' +
+    '<form class="stack" data-form="cl-fixq">' +
+    '<label class="f">' + clL('Question', 'คำถาม') + '<textarea id="fq-q" rows="3" maxlength="600" required>' + esc(q.q) + '</textarea></label>' +
+    (mc ? '<fieldset class="cl-fqo"><legend>' + clL('Answers: choose the right one', 'คำตอบ: เลือกข้อที่ถูก') + '</legend>' + q.a.map((a, j) => '<label class="cl-fqa"><input type="radio" name="fq-c" value="' + j + '"' + (j === q.c ? ' checked' : '') + ' aria-label="' + clL('Right answer', 'คำตอบที่ถูก') + '"><input id="fq-a' + j + '" maxlength="240" value="' + esc(a) + '" required></label>').join('') + '</fieldset>'
+      : '<label class="f">' + clL('Mark points: one per line, one mark each', 'จุดให้คะแนน: บรรทัดละจุด จุดละคะแนน') + '<textarea id="fq-m" rows="' + Math.max(3, (q.m || []).length + 1) + '" required>' + esc((q.m || []).join('\n')) + '</textarea></label>') +
+    '<label class="f">' + clL('Explanation (optional)', 'คำอธิบาย (ไม่บังคับ)') + '<textarea id="fq-e" rows="2" maxlength="600">' + esc(q.e || '') + '</textarea></label>' +
+    '<p class="small muted" style="margin:0">' + clL('Formulas can be typed plainly (H2O, v = u + at) or in LaTeX between $ signs. Saving updates it for everyone straight away and closes its reports.', 'พิมพ์สูตรธรรมดาได้ (H2O, v = u + at) หรือ LaTeX ระหว่างเครื่องหมาย $ การบันทึกจะอัปเดตสำหรับทุกคนทันทีและปิดรายงานของข้อนี้') + '</p>' +
+    '<div class="row" style="gap:8px"><button class="btn primary" type="submit">' + clL('Save question', 'บันทึกคำถาม') + '</button><button class="btn ghost" type="button" data-act="cl-fixq-x">' + clL('Cancel', 'ยกเลิก') + '</button></div></form></section>';
+}
+
+/* ---------- class goal: levels cleared together this week (no ranking) ---------- */
+function clGoalStat(){
+  const G = CL.goal, wk = clWeek(), key = 'w_' + wk, me = clMe(), mem = Object.keys((CL.cls || {}).m || {});
+  const per = CL.scores.filter(s => mem.includes(s.id)).map(s => ({ id: s.id, n: ((s.best || {})[key]) || 0 }));
+  const total = per.reduce((a, x) => a + x.n, 0), mine = (per.find(x => x.id === me) || {}).n || 0, helped = per.filter(x => x.n > 0).length;
+  const end = new Date(wk + 'T12:00:00'); end.setDate(end.getDate() + 7); const left = Math.max(0, Math.ceil((end - new Date(todayStr() + 'T12:00:00')) / 864e5));
+  return { target: G && G.n || 0, total, mine, helped, members: mem.length, left, wk };
+}
+function clGoalCard(){
+  const host = clHost(), S = clGoalStat();
+  if (CL.goalEd && host) return '<section class="card stack cl-goal"><b>' + clL('Weekly class goal', 'เป้าหมายประจำสัปดาห์ของห้อง') + '</b><form class="row" data-form="cl-goal" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:180px">' + clL('Levels to clear together each week', 'จำนวนด่านที่ต้องผ่านร่วมกันต่อสัปดาห์') + '<input id="cl-goal-n" type="number" min="5" max="2000" step="5" value="' + (S.target || Math.max(10, S.members * 5)) + '" required></label><button class="btn primary" type="submit">' + clL('Save goal', 'บันทึกเป้าหมาย') + '</button>' + (S.target ? '<button class="btn ghost" type="button" data-act="cl-goal-off">' + clL('Turn off', 'ปิดเป้าหมาย') + '</button>' : '') + '<button class="btn ghost" type="button" data-act="cl-goal-ed" data-v="">' + clL('Cancel', 'ยกเลิก') + '</button></form>' +
+    '<p class="small muted" style="margin:0">' + clL('Counts first clears and due refreshes, from Monday to Sunday. About 5 per member is a steady week. Nobody is ranked; only the class total is shown.', 'นับการผ่านครั้งแรกและการทบทวนที่ถึงกำหนด จันทร์ถึงอาทิตย์ ประมาณ 5 ต่อคนถือว่าสม่ำเสมอ ไม่มีการจัดอันดับ แสดงเฉพาะยอดรวมของห้อง') + '</p></section>';
+  if (!S.target) return host ? '<button type="button" class="linkbtn small" data-act="cl-goal-ed" data-v="1" style="align-self:flex-start">+ ' + clL('Set a weekly class goal', 'ตั้งเป้าหมายประจำสัปดาห์ของห้อง') + '</button>' : '';
+  const pct = Math.min(100, Math.round(100 * S.total / S.target)), done = S.total >= S.target;
+  if (done){ try { const fk = 'clgoal-' + CL.cid + '-' + S.wk; if (!localStorage.getItem(fk)){ localStorage.setItem(fk, '1'); setTimeout(() => clSfx('floor'), 300); CL.goalParty = 1; } } catch(e){} }
+  return '<section class="card cl-goal' + (done ? ' won' : '') + '"><div class="cl-goal-h"><div class="grow"><div class="small muted">' + clL('Class goal this week', 'เป้าหมายของห้องสัปดาห์นี้') + '</div><b class="cl-goal-n">' + S.total + ' / ' + S.target + ' ' + clL('levels', 'ด่าน') + '</b></div>' +
+    (host ? '<button type="button" class="linkbtn small" data-act="cl-goal-ed" data-v="1">' + clL('Change', 'เปลี่ยน') + '</button>' : '') + '</div>' +
+    '<div class="cl-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + S.target + '" aria-valuenow="' + Math.min(S.total, S.target) + '" aria-label="' + clL('Class goal progress', 'ความคืบหน้าเป้าหมายของห้อง') + '"><i style="width:' + pct + '%"></i></div>' +
+    '<p class="small" style="margin:6px 0 0">' + (done ? '<b>' + clL('Goal reached. Well done, everyone!', 'ถึงเป้าหมายแล้ว เยี่ยมมากทุกคน!') + '</b> ' : clL((S.target - S.total) + ' to go · ' + S.left + (S.left === 1 ? ' day left' : ' days left'), 'อีก ' + (S.target - S.total) + ' ด่าน · เหลือ ' + S.left + ' วัน') + ' · ') +
+      clL('You: ' + S.mine + ' · ' + S.helped + ' of ' + S.members + ' members have helped', 'คุณ: ' + S.mine + ' · ช่วยแล้ว ' + S.helped + ' จาก ' + S.members + ' คน') + '</p>' + (CL.goalParty && typeof confetti === 'function' ? (CL.goalParty = 0, (() => { try { SFX.last.win = Date.now(); } catch(e){} })(), confetti('var(--brass)')) : '') + '</section>';
+}
 /* ---------- manage (owner/helpers): select many, delete at once, rename, hide/show ---------- */
 function clViewManage(){
   const M = CL.mng, sel = M.sel, all = CL.sets.slice().sort((a, b) => ((a.k === 'game' ? 0 : 1) - (b.k === 'game' ? 0 : 1)) || String(a.g || '').localeCompare(String(b.g || ''), undefined, { numeric: true }) || String(a.t).localeCompare(String(b.t), undefined, { numeric: true }));
   [...sel].forEach(id => { if (!all.some(x => x.id === id)) sel.delete(id); });
   const n = sel.size, dis = n && !M.busy ? '' : ' disabled';
   const kind = x => x.k === 'game' ? clL('Game', 'เกม') + ' · ' + (x.lv || []).length + ' ' + clL('levels', 'ด่าน') : (x.g ? x.g + ' · ' : '') + (x.qs || []).length + ' ' + clL('questions', 'ข้อ') + ' · ' + (x.k === 'qf' ? clL('quick-fire', 'ปรนัย') : x.k === 'laq' ? clL('long answers', 'คำถามยาว') : x.k === 'rc' ? clL('written', 'เขียนตอบ') : clL('own set', 'ชุดที่เขียนเอง'));
-  return '<section class="card stack cl-mng"><div class="card-h"><h2>' + clL('Manage games and sets', 'จัดการเกมและชุด') + '</h2><button type="button" class="btn sm primary" data-act="cl-mng-x">' + clL('Done', 'เสร็จ') + '</button></div>' +
+  return clRepsHtml() + '<section class="card stack cl-mng"><div class="card-h"><h2>' + clL('Manage games and sets', 'จัดการเกมและชุด') + '</h2><button type="button" class="btn sm primary" data-act="cl-mng-x">' + clL('Done', 'เสร็จ') + '</button></div>' +
     '<div class="cl-mbar"><button type="button" class="btn sm" data-act="cl-m-all">' + (n && n === all.length ? clL('Clear selection', 'ยกเลิกการเลือก') : clL('Select all', 'เลือกทั้งหมด')) + '</button>' +
       '<span class="small muted grow" aria-live="polite">' + (M.busy ? esc(M.busy) : n + ' ' + clL('selected', 'รายการที่เลือก')) + '</span>' +
       '<button type="button" class="btn sm" data-act="cl-m-hide" data-v="1"' + dis + '>' + clL('Hide', 'ซ่อน') + '</button><button type="button" class="btn sm" data-act="cl-m-hide" data-v=""' + dis + '>' + clL('Show', 'แสดง') + '</button>' +
@@ -394,7 +518,7 @@ function clViewManage(){
     (all.length ? '<ul class="cl-mlist">' + all.map(x => { const on = sel.has(x.id), ed = M.ren === x.id;
       return '<li class="' + (on ? 'on' : '') + (x.h ? ' hid' : '') + '"><button type="button" class="cl-box' + (on ? ' on' : '') + '" data-act="cl-m-sel" data-v="' + x.id + '" aria-pressed="' + on + '" aria-label="' + esc(clL('Select ', 'เลือก ') + x.t) + '">' + (on ? '✓' : '') + '</button>' +
         (ed ? '<form class="row grow" data-form="cl-ren" data-v="' + x.id + '" style="gap:6px;flex-wrap:wrap;grid-column:2"><input id="cl-ren-t" maxlength="80" value="' + esc(x.t) + '" style="flex:1;min-width:140px" aria-label="' + clL('New name', 'ชื่อใหม่') + '"><button class="btn sm primary" type="submit">' + clL('Save', 'บันทึก') + '</button><button class="btn sm" type="button" data-act="cl-m-ren" data-v="">' + clL('Cancel', 'ยกเลิก') + '</button></form>'
-          : '<span class="cl-mname"><span><b>' + esc(x.t) + '</b>' + (x.h ? ' <span class="pill">' + clL('Hidden', 'ซ่อนอยู่') + '</span>' : '') + '</span><span class="small muted">' + esc(kind(x)) + '</span></span><span class="cl-mact"><button type="button" class="linkbtn small" data-act="cl-m-ren" data-v="' + x.id + '">' + clL('Rename', 'เปลี่ยนชื่อ') + '</button><button type="button" class="linkbtn small" data-act="cl-m-h1" data-v="' + x.id + '">' + (x.h ? clL('Show', 'แสดง') : clL('Hide', 'ซ่อน')) + '</button></span>') + '</li>'; }).join('') + '</ul>'
+          : '<span class="cl-mname"><span><b>' + esc(x.t) + '</b>' + (x.h ? ' <span class="pill">' + clL('Hidden', 'ซ่อนอยู่') + '</span>' : '') + '</span><span class="small muted">' + esc(kind(x)) + '</span>' + (x.k === 'game' ? clUnitSelect('cl-gu', x.id, x.u || '') : '') + '</span><span class="cl-mact"><button type="button" class="linkbtn small" data-act="cl-m-ren" data-v="' + x.id + '">' + clL('Rename', 'เปลี่ยนชื่อ') + '</button><button type="button" class="linkbtn small" data-act="cl-m-h1" data-v="' + x.id + '">' + (x.h ? clL('Show', 'แสดง') : clL('Hide', 'ซ่อน')) + '</button></span>') + '</li>'; }).join('') + '</ul>'
       : '<p class="muted" style="margin:0">' + clL('Nothing here yet.', 'ยังไม่มีอะไร') + '</p>') +
     '<p class="small muted" style="margin:0">' + clL('Hidden games and sets stay in the class, but students don’t see them until you show them. Deleting removes them for everyone and can’t be undone. Points already earned stay on the leaderboard.', 'เกมและชุดที่ซ่อนยังอยู่ในห้อง แต่นักเรียนจะไม่เห็นจนกว่าคุณจะแสดง การลบจะลบสำหรับทุกคนและย้อนกลับไม่ได้ คะแนนที่ได้ไปแล้วยังอยู่ในอันดับ') + '</p></section>';
 }
@@ -411,7 +535,8 @@ function clEditSum(p){ return '<b>' + p.qs.length + '</b> ' + clL('questions rea
 document.addEventListener('input', e => { if (e.target && e.target.id === 'cl-sq' && CL.edit){ CL.edit.txt = e.target.value; const s = document.querySelector('[data-cl-sum]'); if (s) s.innerHTML = clEditSum(clParse(e.target.value)); } if (e.target && e.target.id === 'cl-st' && CL.edit) CL.edit.t = e.target.value; });
 
 /* ---------- solo practice ---------- */
-function clViewSolo(){
+function clViewSolo(){ const h = clViewSolo0(), S = CL.solo, q = S && S.qs[S.i]; if (!q) return h; const pn = clRepPanel(S, q); return pn ? h.replace(/<\/div>$/, pn + '</div>') : h; }
+function clViewSolo0(){
   const S = CL.solo, q = S.qs[S.i];
   if (!q && S.lvi != null) return clViewLvDone(S);
   if (!q){
@@ -424,7 +549,7 @@ function clViewSolo(){
       (S.fix != null ? (() => { const g = CL.sets.find(x => x.id === S.gid), left = g ? clMissFor(g, S.fix === '\u0000' ? null : S.fix).length : 0; return '<p style="margin:0">' + (left ? clL(left + ' still to fix. Get a question right twice to clear it.', 'เหลือ ' + left + ' ข้อ ตอบถูก 2 ครั้งเพื่อเคลียร์') : clL('All mistakes here are fixed.', 'แก้ข้อผิดที่นี่ครบแล้ว')) + '</p><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">' + (left ? '<button type="button" class="btn primary" data-act="cl-fix" data-v="' + esc(S.fix) + '">' + clL('Fix more', 'แก้ต่อ') + '</button>' : '') + '<button type="button" class="btn' + (left ? '' : ' primary') + '" data-act="cl-solo-x">' + clL('Back to the tower', 'กลับไปที่หอคอย') + '</button></div></section></div>'; })() :
       '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + S.sid + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn" data-act="cl-solo-x">' + clL('Back to class', 'กลับห้องเรียน') + '</button><button type="button" class="btn ghost" data-act="cl-tab" data-v="board">' + clL('Leaderboard', 'อันดับ') + '</button></div></section></div>');
   }
-  const top = '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.lvn ? esc(S.lvn) + ' · ' : '') + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span></div>' +
+  const top = '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.lvn ? esc(S.lvn) + ' · ' : '') + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span>' + (S.rep || (S.repd && S.repd.has(clKey(q.q))) ? '' : '<button type="button" class="linkbtn small cl-replink" data-act="cl-rep" title="' + clL('Report a problem with this question', 'รายงานปัญหาของคำถามนี้') + '">⚑ ' + clL('Report', 'รายงาน') + '</button>') + '</div>' +
     '<div class="cl-prog"><i style="width:' + (100 * S.i / S.qs.length) + '%"></i></div>' + '<section class="card cl-q"><p class="cl-qt">' + esc(clMath(q.q)) + '</p>' + (q.r ? '<p class="small muted" style="margin:6px 0 0">' + q.m.length + ' ' + clL(q.m.length === 1 ? 'mark' : 'marks', 'คะแนน') + '</p>' : '') + '</section>';
   if (q.r){
     if (!S.reveal) return top + '<textarea id="cl-rc" class="cl-rc" rows="4" placeholder="' + clL('Type your answer, or answer in your head…', 'พิมพ์คำตอบ หรือคิดในใจ…') + '">' + esc(S.typed || '') + '</textarea><button type="button" class="btn primary cl-big-btn" data-act="cl-rc-show">' + clL('Show the mark scheme', 'ดูเฉลย') + '</button></div>';
@@ -457,6 +582,9 @@ function clViewLvDone(S){
     '<p style="margin:0">' + S.mk + '/' + S.mt + ' ' + clL('marks', 'คะแนนเก็บ') + ' (' + pct + '%) · +' + S.pts + ' ' + clL('points', 'คะแนน') + (S.half ? ' <span class="small muted">(' + clL('half points for a replay', 'รีเพลย์ได้คะแนนครึ่งหนึ่ง') + ')</span>' : '') + '</p>' +
     (S.shine ? '<p class="cl-unlock"><b>' + clL('Refreshed!', 'ทบทวนแล้ว!') + '</b> ' + clL('This level shines again. Next refresh in a longer gap.', 'ด่านนี้กลับมาเงางาม ครั้งต่อไปจะห่างขึ้น') + '</p>' : '') +
     (n === 0 ? '<p class="small muted" style="margin:0">' + clL('You need 70% to earn a star and unlock the next level.', 'ต้องได้ 70% เพื่อรับดาวและปลดล็อกด่านถัดไป') + '</p>' : n < 3 ? '<p class="small muted" style="margin:0">' + clL(n === 1 ? 'Get 85% for two stars.' : 'Get 100% for three stars.', n === 1 ? 'ได้ 85% เพื่อรับ 2 ดาว' : 'ได้ 100% เพื่อรับ 3 ดาว') + '</p>' : '') +
+    (() => { const ch = L[S.lvi] && L[S.lvi].ch, best = clMyScore().best || {}, fl = n >= 1 && S.prev < 1 && L.every((l, i) => l.ch !== ch || i === S.lvi || clStars(best[clLvKey(S.gid, i)]) >= 1);
+      return fl ? '<section class="cl-brcta"><b>' + clL('Topic complete!', 'จบหัวข้อแล้ว!') + '</b><span class="small">' + clL('Now try it the way the exam asks it.', 'ลองทำแบบที่ข้อสอบถาม') + '</span><button type="button" class="btn sm primary" data-act="cl-br" data-v="' + esc(ch || '') + '">' + clL('Exam practice', 'ฝึกแบบข้อสอบ') + '</button></section>' : ''; })() +
+    (S.goalUp && CL.goal && CL.goal.n ? (() => { const G2 = clGoalStat(); return '<p class="small muted" style="margin:0">' + clL('Class goal: ' + G2.total + ' / ' + G2.target + ' levels this week (you added 1).', 'เป้าหมายห้อง: ' + G2.total + ' / ' + G2.target + ' ด่านสัปดาห์นี้ (คุณเพิ่ม 1)') + '</p>'; })() : '') +
     (unlocked ? '<p class="cl-unlock"><b>' + clL('Level ' + (nx + 1) + ' unlocked: ', 'ปลดล็อกด่าน ' + (nx + 1) + ': ') + '</b>' + esc(L[nx].n) + '</p>' : '') +
     (S.res && S.res.nb.length ? '<p style="margin:0">' + clL('New badge: ', 'เหรียญใหม่: ') + S.res.nb.map(b => '<span class="pill good">' + esc(clL(CL_BADGES[b][0], CL_BADGES[b][1])) + '</span>').join(' ') + '</p>' : '') +
     (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(clMath(x)) + '</span></li>').join('') + '</ul></details>' : '') +
@@ -575,6 +703,26 @@ async function clAct(act, v, b){
         CL.solo = { sid: null, fix: v, gid: g.id, lvn: clL('Fix my mistakes', 'แก้ข้อที่ผิด'), qs: clRank(clShuffle(qs).slice(0, 10), g.id).map(q => Object.assign(clPrep(q), { lv: q.lv })), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-rc-one': { const S = CL.solo; if (!S || S.done) return true; S.tick = +v ? new Set([0]) : new Set(); return clAct('cl-rc-done', '', b); }
       case 'cl-pg': CL.pg = v; render(); return true;
+      case 'cl-rep': { const S = CL.solo; if (!S) return true; S.rep = { why: null, note: '' }; render(); setTimeout(() => { const x = document.querySelector('.cl-rep'); if (x) x.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 40); return true; }
+      case 'cl-rep-why': { const S = CL.solo; if (!S || !S.rep) return true; const t = document.getElementById('cl-rep-note'); if (t) S.rep.note = t.value; S.rep.why = v; render(); return true; }
+      case 'cl-rep-x': { const S = CL.solo; if (S) S.rep = null; render(); return true; }
+      case 'cl-rep-send': { const S = CL.solo, q = S && S.qs[S.i]; if (!S || !S.rep || !S.rep.why || !q) return true; const t = document.getElementById('cl-rep-note'), note = ((t && t.value) || '').trim().slice(0, 300), k = clKey(q.q);
+        try { await F.setDoc(clRef('classes', CL.cid, 'reps', clCode(16).toLowerCase()), { s: S.gid || S.sid, lv: q.lv == null ? null : q.lv, k, q: String(q.q).slice(0, 380), why: S.rep.why, note, by: me, n: clName(), at: Date.now() }); (S.repd = S.repd || new Set()).add(k); S.rep = null; }
+        catch(e){ toast(clErr(e)); } render(); return true; }
+      case 'cl-rep-fix': { const [sid, k, lv] = String(v).split('|'); CL.fixq = { sid, k, lv: lv === '' ? null : +lv }; render(); window.scrollTo({ top: 0 }); return true; }
+      case 'cl-fixq-x': CL.fixq = null; render(); return true;
+      case 'cl-rep-del': { const ids = String(v).split(',').filter(Boolean); await Promise.all(ids.map(id => F.deleteDoc(clRef('classes', CL.cid, 'reps', id)).catch(() => {}))); toast(clL('Report dismissed.', 'ปิดรายงานแล้ว')); return true; }
+      case 'cl-br': { const g = CL.sets.find(x => x.id === CL.gid); if (!g) return true; const L = g.lv || [], G = clGameStat(g), idx = L.map((l, i) => i).filter(i => L[i].ch === v);
+        if (!clHost() && idx.some(i => G.st[i] < 1)){ toast(clL('Clear every level in this topic to open exam practice.', 'ผ่านทุกด่านในหัวข้อนี้เพื่อเปิดการฝึกแบบข้อสอบ')); return true; }
+        CL.br = { gid: g.id, ch: v }; CL.solo = null; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
+      case 'cl-br-x': CL.br = null; render(); return true;
+      case 'cl-br-go': { const k = b && b.dataset.k, u = b && b.dataset.u, t = b && b.dataset.t; if (!u) return true; try { ui.quiz.diff = null; } catch(e){}
+        if (k === 'tq-start') startTopic(u, t); else if (k === 'tq-exam') startExam(u, t);
+        else if (k === 'goto-papers'){ ui.papers.subj = UNIT_SUBJ[u]; ui.papers.unit = u; ui.papers.log = null; go('papers'); }
+        else { ui.quiz.subj = UNIT_SUBJ[u]; ui.quiz.unit = u; ui.quiz.run = null; go('quiz'); }
+        window.scrollTo({ top: 0 }); return true; }
+      case 'cl-goal-ed': CL.goalEd = v ? 1 : 0; render(); if (v) setTimeout(() => { const i = document.getElementById('cl-goal-n'); if (i) i.focus(); }, 40); return true;
+      case 'cl-goal-off': await F.deleteDoc(clRef('classes', CL.cid, 'sets', '_goal')); CL.goalEd = 0; toast(clL('Class goal turned off.', 'ปิดเป้าหมายของห้องแล้ว')); render(); return true;
       case 'cl-kf': CL.kf = v; render(); return true;
       case 'cl-bm': CL.bm = v; render(); return true;
       case 'cl-join-x': CL.join = null; render(); return true;
@@ -609,6 +757,7 @@ async function clAct(act, v, b){
           const set = {}; if (S.lvi != null){ const best = clMyScore().best || {}, rk = clRk(S.gid, S.lvi), vk = clVk(S.gid, S.lvi), dn = clDay(), due = best[rk], v0 = best[vk] || 3;
             if (pct >= 70){ if (S.prev < 1 || due == null){ set[vk] = 3; set[rk] = dn + 3; } else if (dn >= due){ const nv = CL_GAPS[Math.min(CL_GAPS.length - 1, CL_GAPS.indexOf(v0) + 1)] || 7; set[vk] = nv; set[rk] = dn + nv; S.shine = 1; } }
             else if (S.prev >= 1){ set[vk] = 3; set[rk] = dn; }
+            if (pct >= 70 && (S.prev < 1 || S.shine)){ const wk = 'w_' + clWeek(); set[wk] = (best[wk] || 0) + 1; S.goalUp = 1; }
             if (S.rf){ S.pts = Math.round(S.pts / 2); S.half = 1; } }
           try { commitQuiet(); } catch(e){}
           if (S.lvi != null && S.ans && S.ans.length){ const n = {}, r = {}; S.ans.forEach(([k, ok]) => { n[k] = F.increment(1); if (ok) r[k] = F.increment(1); }); const d = Object.keys(r).length ? { n, r } : { n }; F.setDoc(clRef('classes', CL.cid, 'qstat', S.gid), d, { merge: true }).catch(() => {}); }
@@ -618,7 +767,7 @@ async function clAct(act, v, b){
       case 'cl-imp-x': CL.imp = null; render(); return true;
       case 'cl-imp-go': { const I = CL.imp; if (!I || !I.plan) return true; I.st = 'saving'; I.n = 0; render();
         const chosen = I.plan.filter((x, i) => I.on[i]);
-        if (I.gOn){ const gid = clCode(16).toLowerCase(); await F.setDoc(clRef('classes', CL.cid, 'sets', gid), { t: I.gt, k: 'game', lv: I.game.lv, by: clName(), at: Date.now() }); CL.gid = gid; CL.prac = false; }
+        if (I.gOn){ const gid = clCode(16).toLowerCase(); await F.setDoc(clRef('classes', CL.cid, 'sets', gid), Object.assign({ t: I.gt, k: 'game', lv: I.game.lv, by: clName(), at: Date.now() }, I.u ? { u: I.u } : {})); CL.gid = gid; CL.prac = false; }
         for (const st of chosen){ const id = clCode(16).toLowerCase(); await F.setDoc(clRef('classes', CL.cid, 'sets', id), { t: st.t, g: st.g, k: st.k, qs: st.qs, by: clName(), at: Date.now() + (I.n++) }); render(); }
         CL.imp = null; toast(I.gOn ? clL('Revision game added' + (chosen.length ? ' with ' + chosen.length + ' practice sets.' : '.'), 'เพิ่มเกมทบทวนแล้ว' + (chosen.length ? ' และชุดฝึก ' + chosen.length + ' ชุด' : '')) : clL(chosen.length + ' sets added.', 'เพิ่ม ' + chosen.length + ' ชุดแล้ว')); render(); return true; }
       case 'cl-imp-g': CL.imp.gOn = !CL.imp.gOn; render(); return true;
@@ -653,6 +802,21 @@ function clLiveSave(){
 async function clForm(kind, f){
   if (kind === 'cl-create'){ const n = (document.getElementById('cl-name').value || '').trim().slice(0, 40); if (!n) return true; CL.busy = true; render();
     try { const cid = await clCreate(n); CL.busy = false; clOpen(cid); CL.tab = 'people'; toast(clL('Class created. Share the code to invite people.', 'สร้างห้องเรียนแล้ว แชร์รหัสเพื่อเชิญคน')); } catch(e){ CL.busy = false; CL.err = clErr(e); render(); } return true; }
+  if (kind === 'cl-goal'){ const n = Math.max(5, Math.min(2000, Math.round(+document.getElementById('cl-goal-n').value || 0))); try { await clF().setDoc(clRef('classes', CL.cid, 'sets', '_goal'), { k: 'goal', n, by: clName(), at: Date.now() }); CL.goalEd = 0; toast(clL('Class goal saved.', 'บันทึกเป้าหมายแล้ว')); } catch(e){ toast(clErr(e)); } render(); return true; }
+  if (kind === 'cl-fixq'){ const X = CL.fixq, fq = X && clFindQ(X.sid, X.lv, X.k); if (!fq){ CL.fixq = null; render(); return true; }
+    const val = id => ((document.getElementById(id) || {}).value || '').trim(), q0 = fq.q, mc = Array.isArray(q0.a) && q0.a.length >= 2, nq = { q: val('fq-q').slice(0, 600) };
+    if (!nq.q) return true;
+    if (mc){ nq.a = q0.a.map((a, j) => val('fq-a' + j).slice(0, 240)); const c = f.querySelector('input[name=fq-c]:checked'); nq.c = c ? +c.value : q0.c; if (nq.a.some(a => !a)) { toast(clL('Fill in every answer.', 'กรอกคำตอบให้ครบทุกข้อ')); return true; } }
+    else { nq.m = val('fq-m').split(/\n+/).map(x => x.trim()).filter(Boolean).slice(0, 12).map(x => x.slice(0, 300)); if (!nq.m.length){ toast(clL('Add at least one mark point.', 'เพิ่มจุดให้คะแนนอย่างน้อยหนึ่งจุด')); return true; } }
+    const e = val('fq-e').slice(0, 600); if (e) nq.e = e; if (q0.d) nq.d = q0.d;
+    try {
+      const F = clF(), S = fq.s, ref = clRef('classes', CL.cid, 'sets', S.id);
+      if (S.k === 'game'){ const lv = S.lv.map((l, i) => i === fq.lv ? Object.assign({}, l, { qs: l.qs.map((q, j) => j === fq.qi ? nq : q) }) : l); await F.updateDoc(ref, { lv }); }
+      else { const qs = S.qs.map((q, j) => j === fq.qi ? nq : q); await F.updateDoc(ref, { qs }); }
+      const ids = (CL.reps || []).filter(r => r.s === X.sid && r.k === X.k).map(r => r.id); await Promise.all(ids.map(id => F.deleteDoc(clRef('classes', CL.cid, 'reps', id)).catch(() => {})));
+      CL.fixq = null; toast(clL('Question saved. Everyone sees the fix straight away.', 'บันทึกคำถามแล้ว ทุกคนเห็นการแก้ไขทันที'));
+    } catch(err){ toast(clErr(err)); }
+    render(); return true; }
   if (kind === 'cl-ren'){ const id = f.dataset.v, t = (document.getElementById('cl-ren-t').value || '').trim().slice(0, 80); if (!t) return true; try { await clF().updateDoc(clRef('classes', CL.cid, 'sets', id), { t }); if (CL.mng) CL.mng.ren = null; toast(clL('Renamed.', 'เปลี่ยนชื่อแล้ว')); } catch(e){ toast(clErr(e)); } render(); return true; }
   if (kind === 'cl-join'){ const code = (document.getElementById('cl-code').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); CL.join = { code };
     if (code.length !== 8){ CL.join.msg = clL('Codes have 8 letters and numbers.', 'รหัสมี 8 ตัวอักษรและตัวเลข'); render(); return true; }
@@ -776,7 +940,7 @@ function clViewImport(){
     return '<section class="card stack"><div class="card-h"><h2>' + clL('Ready to add', 'พร้อมเพิ่ม') + '</h2><span class="small muted">' + esc(I.file) + '</span></div>' +
       '<p style="margin:0">' + clL(I.nq + ' questions in ' + I.nt + ' topics.', I.nq + ' คำถามใน ' + I.nt + ' หัวข้อ') + '</p>' +
       '<button type="button" class="cl-mkb cl-gopt' + (I.gOn ? ' on' : '') + '" data-act="cl-imp-g" aria-pressed="' + I.gOn + '"><span class="cl-box" aria-hidden="true">' + (I.gOn ? '✓' : '') + '</span><span class="grow"><b>' + clL('Revision game: ', 'เกมทบทวน: ') + esc(I.gt) + '</b><span class="small muted"> · ' + I.game.lv.length + ' ' + clL('levels with stars and unlocks', 'ด่าน มีดาวและปลดล็อก') + '</span></span></button>' +
-      '<h3 style="margin:6px 0 0">' + clL('Practice sets (optional)', 'ชุดฝึก (ไม่บังคับ)') + '</h3><p class="small muted" style="margin:0">' + clL('Quick-fire sets are ticked so you can run live quizzes; the game already covers the written answers.', 'เลือกชุดปรนัยไว้เพื่อใช้ควิซสด เกมครอบคลุมคำถามเขียนตอบแล้ว') + '</p>' +
+      (I.gOn ? clUnitSelect('cl-imp-u', '', I.u || '') + '<p class="small muted" style="margin:-4px 0 0">' + (I.u ? clL('Guessed from the file name. Cleared topics will link to exam-style practice for this unit.', 'เดาจากชื่อไฟล์ หัวข้อที่ผ่านแล้วจะลิงก์ไปยังการฝึกแบบข้อสอบของยูนิตนี้') : clL('Pick the unit so cleared topics can link to exam-style practice. You can change it later in Manage.', 'เลือกยูนิตเพื่อให้หัวข้อที่ผ่านลิงก์ไปยังการฝึกแบบข้อสอบ เปลี่ยนภายหลังได้ในหน้าจัดการ')) + '</p>' : '') + '<h3 style="margin:6px 0 0">' + clL('Practice sets (optional)', 'ชุดฝึก (ไม่บังคับ)') + '</h3><p class="small muted" style="margin:0">' + clL('Quick-fire sets are ticked so you can run live quizzes; the game already covers the written answers.', 'เลือกชุดปรนัยไว้เพื่อใช้ควิซสด เกมครอบคลุมคำถามเขียนตอบแล้ว') + '</p>' +
       '<ul class="cl-impl">' + I.plan.map((st, i) => '<li><button type="button" class="cl-mkb' + (I.on[i] ? ' on' : '') + '" data-act="cl-imp-t" data-v="' + i + '" aria-pressed="' + !!I.on[i] + '"><span class="cl-box" aria-hidden="true">' + (I.on[i] ? '✓' : '') + '</span><span class="grow"><b>' + esc(st.t) + '</b><span class="small muted"> · ' + st.qs.length + ' ' + (st.k === 'qf' ? clL('quick-fire', 'ปรนัย') : st.k === 'laq' ? clL('long answers', 'คำถามยาว') : clL('written answers', 'เขียนตอบ')) + '</span></span></button></li>').join('') + '</ul>' +
       '<p class="small muted" style="margin:0">' + clL('Quick-fire wrong options are other answers from the same topic. Check a couple before a live quiz; you can edit any set afterwards.', 'ตัวเลือกผิดของปรนัยมาจากคำตอบอื่นในหัวข้อเดียวกัน ตรวจสักสองสามข้อก่อนเล่นควิซสด แก้ไขชุดได้ภายหลัง') + '</p>' +
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="cl-imp-go"' + (on ? '' : ' disabled') + '>' + clL('Add ' + on + ' sets to this class', 'เพิ่ม ' + on + ' ชุดในห้องนี้') + '</button><button type="button" class="btn" data-act="cl-imp-x">' + clL('Cancel', 'ยกเลิก') + '</button></div></section>';
@@ -790,7 +954,10 @@ function clViewImport(){
     '<button type="button" class="linkbtn small" data-act="cl-imp-x" style="align-self:flex-start">' + clL('Cancel', 'ยกเลิก') + '</button></section>';
 }
 document.addEventListener('change', async e => {
-  const el = e.target; if (!el || el.id !== 'cl-file' || !el.files || !el.files[0] || !CL.imp) return;
+  const el = e.target; if (!el) return;
+  if (el.classList && el.classList.contains('cl-imp-u')){ if (CL.imp) CL.imp.u = el.value; return; }
+  if (el.classList && el.classList.contains('cl-gu')){ try { await clF().updateDoc(clRef('classes', CL.cid, 'sets', el.dataset.v), { u: el.value || clF().deleteField() }); toast(el.value ? clL('Unit saved: ', 'บันทึกยูนิต: ') + clUnitName(el.value) : clL('Unit cleared.', 'ล้างยูนิตแล้ว')); } catch(err){ toast(clErr(err)); } return; }
+  if (el.id !== 'cl-file' || !el.files || !el.files[0] || !CL.imp) return;
   const file = el.files[0]; CL.imp.err = '';
   try {
     if (file.size > 8e6) throw new Error(clL('That file is over 8 MB.', 'ไฟล์ใหญ่เกิน 8 MB'));
@@ -799,7 +966,7 @@ document.addEventListener('change', async e => {
     if (!items.length) throw new Error(clL('No questions found. The sheet needs Question and Answer columns.', 'ไม่พบคำถาม ชีตต้องมีคอลัมน์คำถามและคำตอบ'));
     const P = clPlan(items);
     const gt = file.name.replace(/^[0-9a-f]{6,}[-_]/i, '').replace(/\.(xlsx|csv|tsv|txt)$/i, '').replace(/[_]+/g, ' ').replace(/\s*v\.?\s*\d+(\.\d+)*\s*$/i, '').trim().slice(0, 60) || clL('Revision game', 'เกมทบทวน');
-    CL.imp = { st: 'plan', file: file.name, gt, game: P.game, gOn: true, plan: P.sets, on: P.sets.map(st => st.k === 'qf'), nq: P.nq, nt: P.nt };
+    CL.imp = { st: 'plan', file: file.name, gt, u: clGuessUnit(file.name + ' ' + gt), game: P.game, gOn: true, plan: P.sets, on: P.sets.map(st => st.k === 'qf'), nq: P.nq, nt: P.nt };
   } catch(err){ CL.imp.err = err && err.message && !/zip|sheet/.test(err.message) ? err.message : clL('Couldn’t read that file. Save it as .xlsx or .csv and try again.', 'อ่านไฟล์ไม่ได้ บันทึกเป็น .xlsx หรือ .csv แล้วลองใหม่'); }
   render();
 });

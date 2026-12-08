@@ -78,6 +78,16 @@
         allow create, update: if memP() && request.resource.data.keys().hasOnly(['n', 'r']);
         allow delete: if hostP();
       }
+      // question reports: any member can send one (as themselves); only the owner and helpers read, fix or dismiss them
+      match /reps/{rid} {
+        allow create: if memP()
+          && request.resource.data.by == me()
+          && request.resource.data.keys().hasOnly(['s', 'lv', 'k', 'q', 'why', 'note', 'by', 'n', 'at'])
+          && request.resource.data.why in ['wrong', 'unclear', 'typo', 'other']
+          && request.resource.data.q is string && request.resource.data.q.size() <= 400
+          && request.resource.data.note is string && request.resource.data.note.size() <= 300;
+        allow read, update, delete: if hostP();
+      }
       match /live/{x} {
         allow read: if memP();
         allow write: if hostP();
