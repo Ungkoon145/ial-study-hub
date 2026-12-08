@@ -94,7 +94,7 @@ const COMPS = [
     tl: [{ d: '2027-03-01', e: 'Application deadline' }, { d: '2027-03-25', e: 'Finalists announced' }, { d: '2027-06-07', e: 'Finals week' }] },
   { id: 'diamond', n: 'Diamond Challenge', org: 'Horn Entrepreneurship, University of Delaware', url: 'https://diamondchallenge.org/', t: 'biz', subj: ['econ'], sk: ['enterprise', 'team'], sch: 1,
     where: 'Online, summit in Delaware, USA', cost: 'Free', elig: 'Teams of 2–4 students aged 14–18 with an adult advisor; business or social venture ideas, $100,000 in prizes.',
-    tl: [{ d: '2027-01-14', e: 'Concept submission deadline' }, { d: '2027-03', e: 'Finalists announced' }, { d: '2027-04-29', e: 'Summit (to 30 April)' }] },
+    tl: [{ d: '2027-01-14', e: 'Concept submission deadline' }, { d: '2027-03-09', e: 'Finalists announced' }, { d: '2027-04-29', e: 'Summit (to 30 April)' }] },
   { id: 'nyt', n: 'New York Times Student Contests', org: 'The New York Times Learning Network', url: 'https://www.nytimes.com/section/learning', t: 'write', subj: ['eng', 'hum', 'bio', 'phys'], sk: ['write', 'video'],
     where: 'Online', cost: 'Free', elig: 'Students aged 13–19 in middle or high school, worldwide. Several contests a year; winners are published.',
     tl: [{ d: '2027-01-06', e: 'STEM Interview video contest opens (to 17 February)' }, { d: '2027-02-17', e: 'Open Letters contest opens (to 31 March)' }] },
@@ -237,13 +237,14 @@ const COMP_PREP = {
 };
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
-'opho pumac smt im2c diamond nyt ocean bennington hir hmun himcm blueocean lsesu trinity sthughs immerse cmkl sft munth acsl ccc uwchem ino minds cefc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
-'conrad mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
+'opho pumac smt im2c nyt hir trinity sthughs immerse cmkl sft munth acsl ccc uwchem ino minds cefc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
+'mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
 'wdsc butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
 'amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
 'bpho vex rsi visionaries pbowl c3l6 yis iymc ssp'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
 'mlh ukmt ukcho usaco wtw euth timo asc hcbc iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
 'yygs posn bbo spaceapps hmmt purple pico earth genius'.split(' ').forEach(id => COMP_CK[id] = '2026-12-07');
+'conrad diamond ocean bennington hmun himcm blueocean lsesu'.split(' ').forEach(id => COMP_CK[id] = '2026-12-08');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
