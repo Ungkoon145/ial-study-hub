@@ -169,6 +169,46 @@ function clLvKey(gid, i){ return 'g_' + gid + '_' + i; }
 function clStars(p){ return p == null ? 0 : p >= 100 ? 3 : p >= 85 ? 2 : p >= 70 ? 1 : 0; }
 function clStarRow(n, big){ return '<span class="cl-stars' + (big ? ' big' : '') + '" aria-label="' + n + ' ' + clL(n === 1 ? 'star' : 'stars', 'ดาว') + '">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>'; }
 function clGameStat(g){ const best = clMyScore().best || {}, L = g.lv || [], st = L.map((l, i) => clStars(best[clLvKey(g.id, i)])); const open = i => i === 0 || st[i - 1] >= 1; return { st, open, done: st.filter(x => x > 0).length, stars: st.reduce((a, b) => a + b, 0), next: L.findIndex((l, i) => open(i) && st[i] === 0), due: L.map((l, i) => st[i] >= 1 && best[clRk(g.id, i)] != null && clDay() >= best[clRk(g.id, i)]), get dueN(){ return this.due.filter(Boolean).length; } }; }
+/* plain-text formulas in imported questions → $…$ so KaTeX draws them (display only; stored text is unchanged) */
+const CL_EL = new Set('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pt Au Hg Pb Bi Rn Ra U'.split(' '));
+const CL_FKNOWN = new Set('H2 O2 N2 F2 I2 O3 Cl2 Br2 CO2 CO NO NO2 SO2 SO3 CH4 NH3 NH4 PO4 NO3 CO3 SO4 HCO3 H2O H2O2 H2SO4 HNO3 HCl NaOH KOH NaCl KCl CaCO3 C6H12O6 ATP ADP NADH NADPH FADH2'.split(' '));
+const CL_UNIT = new Set('m s kg g mol dm cm mm km J kJ K N Pa kPa Hz V A W C Ω'.split(' '));
+function clIsFormula(t){
+  if (!/^[A-Z(]/.test(t) || !/^(\(?([A-Z][a-z]?)\d*\)?\d*)+$/.test(t)) return false;
+  const els = t.match(/[A-Z][a-z]?/g) || []; if (!els.every(e => CL_EL.has(e))) return false;
+  if (CL_FKNOWN.has(t)) return /\d/.test(t);
+  if (!/\d/.test(t)) return false;
+  if (/^[A-Z]{1,4}\d{1,3}$/.test(t)) return false;            // codes like CP1, WBI11, A2, Q3
+  return els.length >= 2;
+}
+function clMath(s){
+  s = String(s == null ? '' : s); if (!s || s.indexOf('$') >= 0) return s;
+  const keep = [], hold = x => { keep.push(x); return '\u0001' + (keep.length - 1) + '\u0002'; };
+  const F = "\\(?[A-Z][a-z]?\\d*(?:\\(?[A-Z][a-z]?\\d*\\)?\\d*)*";
+  // whole chemical equations: 2H2 + O2 -> 2H2O, C6H12O6 + 6O2 → 6CO2 + 6H2O
+  const side = '(?:\\d*' + F + '(?:\\s*\\([sglaq]{1,2}\\))?)(?:\\s*\\+\\s*\\d*' + F + '(?:\\s*\\([sglaq]{1,2}\\))?)*';
+  s = s.replace(new RegExp('(^|[\\s(:])(' + side + '\\s*(?:->|→|⇌|<=>|<->|=>)\\s*' + side + ')(?=$|[\\s.,;:)])', 'g'), (m, a, eq) => {
+    const parts = eq.split(/\s*(?:->|→|⇌|<=>|<->|=>|\+)\s*/).map(x => x.replace(/^\d+/, '').replace(/\s*\([sglaq]{1,2}\)$/, ''));
+    if (!parts.every(x => clIsFormula(x) || CL_EL.has(x) || CL_FKNOWN.has(x))) return m;
+    return a + hold('$\\ce{' + eq.replace(/→/g, '->').replace(/⇌|<=>|<->/g, '<=>').replace(/=>/g, '->') + '}$'); });
+  // ions: Fe3+, Na+, Cl-, SO42-, Ca2+ (only next to a space or bracket)
+  s = s.replace(/(^|[\s(\/,])(\(?[A-Z][a-z]?(?:\d*[A-Z]?[a-z]?\d*)*?)(\d?)([+\-−])(?=$|[\s),.;:\/])/g, (m, a, f, n, sg) => {
+    const base = f; if (!(CL_EL.has(base) || clIsFormula(base) || CL_FKNOWN.has(base))) return m;
+    if (!n && base.length > 2 && !CL_FKNOWN.has(base) && !clIsFormula(base)) return m;
+    return a + hold('$\\ce{' + base + '^{' + (n || '') + (sg === '+' ? '+' : '-') + '}}$'); });
+  // single formulas: H2O, CO2, C6H12O6, Ca(OH)2
+  s = s.replace(/(^|[\s(\/,'"“‘-])([A-Z][A-Za-z0-9()]*\d[A-Za-z0-9()]*)(?=$|[\s),.;:'"”’\/-])/g, (m, a, t) => { let tail = ''; while (/\)$/.test(t) && (t.match(/\(/g) || []).length < (t.match(/\)/g) || []).length){ t = t.slice(0, -1); tail = ')' + tail; } return clIsFormula(t) ? a + hold('$\\ce{' + t + '}$') + tail : m; });
+  // powers: x^2, 10^-3, m s^-2, ×10^5
+  s = s.replace(/(\d+(?:\.\d+)?\s*[x×]\s*10|[A-Za-z0-9)]+)\^\(?(-?\d+(?:\.\d+)?)\)?/g, (m, b, e) => hold('$' + (CL_UNIT.has(b) ? '\\mathrm{' + b + '}' : b.replace(/\s*[x×]\s*10$/, ' \\times 10')) + '^{' + e + '}$'));
+  // short equations of symbols: v = u + at, E = mc^2, I = V/R, F = ma (each term at most 2 letters)
+  const TK = '(?:[A-Za-z]{1,2}(?![A-Za-z])|\\d+(?:\\.\\d+)?|\\u0001\\d+\\u0002)', SEP = '(?:\\s*[+\\-−×*/]\\s*|(?=[A-Za-z\\d(\\u0001]))';
+  s = s.replace(new RegExp('(^|[\\s(:])([A-Za-z](?:_?[A-Za-z0-9]{0,2})?|\\u0001\\d+\\u0002)\\s*=\\s*(\\(?' + TK + '(?:' + SEP + '\\(?' + TK + '\\)?)*)(?=$|[\\s,.;:)])', 'g'), (m, a, l, r) => {
+    if (!/[A-Za-z]/.test(r.replace(/\u0001\d+\u0002/g, '')) && !/\u0001/.test(r)) return m;
+    const unhold = x => x.replace(/\u0001(\d+)\u0002/g, (q, i) => keep[+i].slice(1, -1));
+    if (CL_EL.has(l) && CL_EL.has(r.trim())) return a + hold('$\\ce{' + l + '=' + r.trim() + '}$');
+    return a + hold('$' + unhold(l) + ' = ' + unhold(r).replace(/\*/g, ' \\times ').replace(/×/g, ' \\times ').replace(/−/g, '-') + '$'); });
+  return s.replace(/\u0001(\d+)\u0002/g, (m, i) => keep[+i]);
+}
 /* ---------- question order inside a level: quick ones first ----------
    score 1 = multiple choice or recall (Name/State/Define…), 2 = Describe/Outline or 1–2 marks, 3 = Explain/Compare or 3–4 marks, 4 = Evaluate/Discuss or 5+ marks.
    A Difficulty column in the spreadsheet wins. Ties keep the shorter question first, then the file's order. */
@@ -366,30 +406,30 @@ function clViewSolo(){
     return '<div class="stack cl-v"><section class="card stack cl-done">' + (S.party ? '' : (S.party = 1, typeof confetti === 'function' && pct >= 70 ? confetti('var(--primary)') : '')) + '<h1 style="margin:0">' + (pct === 100 ? clL('Perfect!', 'เต็ม!') : pct >= 70 ? clL('Great work', 'เยี่ยมมาก') : clL('Set finished', 'จบชุดแล้ว')) + '</h1>' +
       '<div class="cl-big"><div><b>' + S.mk + '/' + S.mt + '</b><span>' + clL('marks', 'คะแนนเก็บ') + '</span></div><div><b>+' + S.pts + '</b><span>' + clL('points', 'คะแนน') + '</span></div><div><b>' + (S.res ? S.res.st : '…') + '🔥</b><span>' + clL('day streak', 'วันต่อเนื่อง') + '</span></div></div>' +
       (S.res && S.res.nb.length ? '<p style="margin:0">' + clL('New badge: ', 'เหรียญใหม่: ') + S.res.nb.map(b => '<span class="pill good">' + esc(clL(CL_BADGES[b][0], CL_BADGES[b][1])) + '</span>').join(' ') + '</p>' : '') +
-      (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul></details>' : '') +
+      (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(clMath(x)) + '</span></li>').join('') + '</ul></details>' : '') +
       (S.saveErr ? '<p class="small cl-errl" style="margin:0">' + esc(S.saveErr) + '</p>' : '') +
       (S.fix != null ? (() => { const g = CL.sets.find(x => x.id === S.gid), left = g ? clMissFor(g, S.fix === '\u0000' ? null : S.fix).length : 0; return '<p style="margin:0">' + (left ? clL(left + ' still to fix. Get a question right twice to clear it.', 'เหลือ ' + left + ' ข้อ ตอบถูก 2 ครั้งเพื่อเคลียร์') : clL('All mistakes here are fixed.', 'แก้ข้อผิดที่นี่ครบแล้ว')) + '</p><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">' + (left ? '<button type="button" class="btn primary" data-act="cl-fix" data-v="' + esc(S.fix) + '">' + clL('Fix more', 'แก้ต่อ') + '</button>' : '') + '<button type="button" class="btn' + (left ? '' : ' primary') + '" data-act="cl-solo-x">' + clL('Back to the tower', 'กลับไปที่หอคอย') + '</button></div></section></div>'; })() :
       '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + S.sid + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn" data-act="cl-solo-x">' + clL('Back to class', 'กลับห้องเรียน') + '</button><button type="button" class="btn ghost" data-act="cl-tab" data-v="board">' + clL('Leaderboard', 'อันดับ') + '</button></div></section></div>');
   }
   const top = '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.lvn ? esc(S.lvn) + ' · ' : '') + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span></div>' +
-    '<div class="cl-prog"><i style="width:' + (100 * S.i / S.qs.length) + '%"></i></div>' + '<section class="card cl-q"><p class="cl-qt">' + esc(q.q) + '</p>' + (q.r ? '<p class="small muted" style="margin:6px 0 0">' + q.m.length + ' ' + clL(q.m.length === 1 ? 'mark' : 'marks', 'คะแนน') + '</p>' : '') + '</section>';
+    '<div class="cl-prog"><i style="width:' + (100 * S.i / S.qs.length) + '%"></i></div>' + '<section class="card cl-q"><p class="cl-qt">' + esc(clMath(q.q)) + '</p>' + (q.r ? '<p class="small muted" style="margin:6px 0 0">' + q.m.length + ' ' + clL(q.m.length === 1 ? 'mark' : 'marks', 'คะแนน') + '</p>' : '') + '</section>';
   if (q.r){
     if (!S.reveal) return top + '<textarea id="cl-rc" class="cl-rc" rows="4" placeholder="' + clL('Type your answer, or answer in your head…', 'พิมพ์คำตอบ หรือคิดในใจ…') + '">' + esc(S.typed || '') + '</textarea><button type="button" class="btn primary cl-big-btn" data-act="cl-rc-show">' + clL('Show the mark scheme', 'ดูเฉลย') + '</button></div>';
     const got = S.tick.size;
     if (q.m.length === 1 && !S.done) return top + (S.typed ? '<section class="card cl-mine"><div class="small muted">' + clL('Your answer', 'คำตอบของคุณ') + '</div><p style="margin:2px 0 0">' + esc(S.typed) + '</p></section>' : '') +
-      '<section class="card cl-flip"><div class="small muted">' + clL('Answer', 'คำตอบ') + '</div><p class="cl-qt" style="margin:4px 0 0">' + esc(q.m[0]) + '</p>' + (q.e ? '<p class="small" style="margin:8px 0 0">' + esc(q.e) + '</p>' : '') + '</section>' +
+      '<section class="card cl-flip"><div class="small muted">' + clL('Answer', 'คำตอบ') + '</div><p class="cl-qt" style="margin:4px 0 0">' + esc(clMath(q.m[0])) + '</p>' + (q.e ? '<p class="small" style="margin:8px 0 0">' + esc(clMath(q.e)) + '</p>' : '') + '</section>' +
       '<div class="cl-two"><button type="button" class="btn cl-big-btn cl-no" data-act="cl-rc-one" data-v="0">' + clL('Not yet', 'ยังไม่ได้') + '</button><button type="button" class="btn primary cl-big-btn" data-act="cl-rc-one" data-v="1">' + clL('Got it', 'ได้แล้ว') + '</button></div></div>';
     return top + (S.typed ? '<section class="card cl-mine"><div class="small muted">' + clL('Your answer', 'คำตอบของคุณ') + '</div><p style="margin:2px 0 0">' + esc(S.typed) + '</p></section>' : '') +
       '<p class="small muted" style="margin:0">' + (S.done ? '' : clL('Tick each point you got' + (S.typed ? ' (we ticked the ones that match your words; check them)' : '') + '.', 'ติ๊กจุดที่คุณตอบได้' + (S.typed ? ' (ระบบติ๊กให้ตามคำที่ตรงกัน โปรดตรวจ)' : ''))) + '</p>' +
-      '<ul class="cl-mk">' + q.m.map((m, j) => '<li><button type="button" class="cl-mkb' + (S.tick.has(j) ? ' on' : '') + '" data-act="cl-rc-tick" data-v="' + j + '"' + (S.done ? ' disabled' : '') + ' aria-pressed="' + S.tick.has(j) + '"><span class="cl-box" aria-hidden="true">' + (S.tick.has(j) ? '✓' : '') + '</span><span class="grow">' + esc(m) + '</span></button></li>').join('') + '</ul>' +
-      (q.e ? '<p class="small" style="margin:0">' + esc(q.e) + '</p>' : '') +
+      '<ul class="cl-mk">' + q.m.map((m, j) => '<li><button type="button" class="cl-mkb' + (S.tick.has(j) ? ' on' : '') + '" data-act="cl-rc-tick" data-v="' + j + '"' + (S.done ? ' disabled' : '') + ' aria-pressed="' + S.tick.has(j) + '"><span class="cl-box" aria-hidden="true">' + (S.tick.has(j) ? '✓' : '') + '</span><span class="grow">' + esc(clMath(m)) + '</span></button></li>').join('') + '</ul>' +
+      (q.e ? '<p class="small" style="margin:0">' + esc(clMath(q.e)) + '</p>' : '') +
       (S.done ? '<section class="card stack cl-fb ' + (got === q.m.length ? 'ok' : got ? '' : 'bad') + '"><b>' + (got === q.m.length ? clL('Full marks! +', 'ได้เต็ม! +') + S.last : got ? clL(got + ' of ' + q.m.length + ' marks · +', 'ได้ ' + got + ' จาก ' + q.m.length + ' · +') + S.last : clL('No marks this time.', 'ครั้งนี้ยังไม่ได้คะแนน')) + '</b><button type="button" class="btn primary" data-act="cl-solo-next" style="align-self:flex-start">' + (S.i + 1 < S.qs.length ? clL('Next', 'ถัดไป') : clL('Finish', 'จบ')) + '</button></section>'
         : '<button type="button" class="btn primary cl-big-btn" data-act="cl-rc-done">' + clL('I got ', 'ฉันได้ ') + got + '/' + q.m.length + '</button>') + '</div>';
   }
   const picked = S.pick != null;
   return top + '<div class="cl-ans">' + q.o.map((o, j) => { const cls = picked ? (o.k === q.c ? ' ok' : j === S.pick ? ' bad' : ' dim') : '';
-      return '<button type="button" class="cl-a' + cls + '" style="--c:' + CL_COL[j] + '" data-act="cl-solo-a" data-v="' + j + '"' + (picked ? ' disabled' : '') + '><span class="cl-shp" aria-hidden="true">' + CL_SHP[j] + '</span><span class="grow">' + esc(o.a) + '</span></button>'; }).join('') + '</div>' +
-    (picked ? '<section class="card stack cl-fb ' + (S.right ? 'ok' : 'bad') + '"><b>' + (S.right ? clL('Correct! +', 'ถูก! +') + S.last : clL('Not quite.', 'ยังไม่ถูก')) + '</b>' + (q.e ? '<p style="margin:0">' + esc(q.e) + '</p>' : '') + '<button type="button" class="btn primary" data-act="cl-solo-next" style="align-self:flex-start">' + (S.i + 1 < S.qs.length ? clL('Next', 'ถัดไป') : clL('Finish', 'จบ')) + '</button></section>' : '') + '</div>';
+      return '<button type="button" class="cl-a' + cls + '" style="--c:' + CL_COL[j] + '" data-act="cl-solo-a" data-v="' + j + '"' + (picked ? ' disabled' : '') + '><span class="cl-shp" aria-hidden="true">' + CL_SHP[j] + '</span><span class="grow">' + esc(clMath(o.a)) + '</span></button>'; }).join('') + '</div>' +
+    (picked ? '<section class="card stack cl-fb ' + (S.right ? 'ok' : 'bad') + '"><b>' + (S.right ? clL('Correct! +', 'ถูก! +') + S.last : clL('Not quite.', 'ยังไม่ถูก')) + '</b>' + (q.e ? '<p style="margin:0">' + esc(clMath(q.e)) + '</p>' : '') + '<button type="button" class="btn primary" data-act="cl-solo-next" style="align-self:flex-start">' + (S.i + 1 < S.qs.length ? clL('Next', 'ถัดไป') : clL('Finish', 'จบ')) + '</button></section>' : '') + '</div>';
 }
 function clViewLvDone(S){
   const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0, n = clStars(pct), g = CL.sets.find(x => x.id === S.gid), L = g ? g.lv : [], nx = S.lvi + 1 < L.length ? S.lvi + 1 : -1;
@@ -406,7 +446,7 @@ function clViewLvDone(S){
     (n === 0 ? '<p class="small muted" style="margin:0">' + clL('You need 70% to earn a star and unlock the next level.', 'ต้องได้ 70% เพื่อรับดาวและปลดล็อกด่านถัดไป') + '</p>' : n < 3 ? '<p class="small muted" style="margin:0">' + clL(n === 1 ? 'Get 85% for two stars.' : 'Get 100% for three stars.', n === 1 ? 'ได้ 85% เพื่อรับ 2 ดาว' : 'ได้ 100% เพื่อรับ 3 ดาว') + '</p>' : '') +
     (unlocked ? '<p class="cl-unlock"><b>' + clL('Level ' + (nx + 1) + ' unlocked: ', 'ปลดล็อกด่าน ' + (nx + 1) + ': ') + '</b>' + esc(L[nx].n) + '</p>' : '') +
     (S.res && S.res.nb.length ? '<p style="margin:0">' + clL('New badge: ', 'เหรียญใหม่: ') + S.res.nb.map(b => '<span class="pill good">' + esc(clL(CL_BADGES[b][0], CL_BADGES[b][1])) + '</span>').join(' ') + '</p>' : '') +
-    (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul></details>' : '') +
+    (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(clMath(x)) + '</span></li>').join('') + '</ul></details>' : '') +
     (S.saveErr ? '<p class="small cl-errl" style="margin:0">' + esc(S.saveErr) + '</p>' : '') +
     '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">' + (nx >= 0 && (n >= 1 || S.prev >= 1) ? '<button type="button" class="btn primary" data-act="cl-lv" data-v="' + nx + '">' + clL('Next level', 'ด่านถัดไป') + '</button>' : '') +
       '<button type="button" class="btn' + (n < 1 ? ' primary' : '') + '" data-act="cl-lv" data-v="' + S.lvi + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn ghost" data-act="cl-solo-x">' + clL('Back to the map', 'กลับไปที่แผนที่') + '</button></div></section></div>';
@@ -440,10 +480,10 @@ function clViewLive(){
   const left = Math.max(0, CL_LT - Math.floor((Date.now() - (CL.lv && CL.lv.shown || Date.now())) / 1000));
   return '<div class="stack cl-v cl-play">' + head + '<div class="row" style="justify-content:space-between"><span class="small muted">' + clL('Question ', 'ข้อ ') + (L.qi + 1) + ' / ' + set.qs.length + '</span><span class="small muted">' + answered + '/' + players.length + ' ' + clL('answered', 'ตอบแล้ว') + '</span></div>' +
     (rev ? '' : '<div class="cl-timer"><i style="animation-duration:' + CL_LT + 's;animation-delay:-' + Math.min(CL_LT, (Date.now() - (CL.lv && CL.lv.shown || Date.now())) / 1000).toFixed(2) + 's"></i></div>') +
-    '<section class="card cl-q"><p class="cl-qt">' + esc(q.q) + '</p></section>' +
+    '<section class="card cl-q"><p class="cl-qt">' + esc(clMath(q.q)) + '</p></section>' +
     '<div class="cl-ans">' + q.a.map((a, j) => { const cls = rev ? (j === q.c ? ' ok' : my && my.a === j ? ' bad' : ' dim') : my ? (my.a === j ? ' sel' : ' dim') : '';
-      return '<button type="button" class="cl-a' + cls + '" style="--c:' + CL_COL[j] + '" data-act="cl-live-a" data-v="' + j + '"' + (rev || my || !mine || host && !mine ? ' disabled' : '') + '><span class="cl-shp" aria-hidden="true">' + CL_SHP[j] + '</span><span class="grow">' + esc(a) + '</span>' + (rev ? '<span class="small">' + players.filter(p => p.qi === L.qi && p.a === j).length + '</span>' : '') + '</button>'; }).join('') + '</div>' +
-    (rev ? '<section class="card stack cl-fb ' + (my && my.ok ? 'ok' : 'bad') + '">' + (mine ? '<b>' + (my && my.ok ? clL('Correct! +', 'ถูก! +') + my.pts : my ? clL('Not this time.', 'ครั้งนี้ยังไม่ถูก') : clL('No answer.', 'ไม่ได้ตอบ')) + '</b>' : '') + (q.e ? '<p style="margin:0">' + esc(q.e) + '</p>' : '') + lb(5) + '</section>'
+      return '<button type="button" class="cl-a' + cls + '" style="--c:' + CL_COL[j] + '" data-act="cl-live-a" data-v="' + j + '"' + (rev || my || !mine || host && !mine ? ' disabled' : '') + '><span class="cl-shp" aria-hidden="true">' + CL_SHP[j] + '</span><span class="grow">' + esc(clMath(a)) + '</span>' + (rev ? '<span class="small">' + players.filter(p => p.qi === L.qi && p.a === j).length + '</span>' : '') + '</button>'; }).join('') + '</div>' +
+    (rev ? '<section class="card stack cl-fb ' + (my && my.ok ? 'ok' : 'bad') + '">' + (mine ? '<b>' + (my && my.ok ? clL('Correct! +', 'ถูก! +') + my.pts : my ? clL('Not this time.', 'ครั้งนี้ยังไม่ถูก') : clL('No answer.', 'ไม่ได้ตอบ')) + '</b>' : '') + (q.e ? '<p style="margin:0">' + esc(clMath(q.e)) + '</p>' : '') + lb(5) + '</section>'
       : my ? '<p class="small muted" style="margin:0;text-align:center">' + clL('Answer locked in. Waiting for the others…', 'ล็อกคำตอบแล้ว รอคนอื่น…') + '</p>' : !mine && !host ? '<button type="button" class="btn primary" data-act="cl-live-in" style="align-self:center">' + clL('Join the quiz', 'เข้าร่วมควิซ') + '</button>' : '') +
     (host ? '<div class="row" style="gap:8px">' + (rev ? '<button type="button" class="btn primary" data-act="cl-live-next">' + (L.qi + 1 < set.qs.length ? clL('Next question', 'ข้อถัดไป') : clL('Show final results', 'แสดงผลสุดท้าย')) + '</button>' : '<button type="button" class="btn primary" data-act="cl-live-rev">' + clL('Reveal answer', 'เฉลย') + '</button>') + '</div>' : '') + '</div>';
 }
