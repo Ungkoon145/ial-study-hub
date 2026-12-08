@@ -55,7 +55,7 @@ function clOpen(cid){
   CL.un.push(F.onSnapshot(clRef('classes', cid), s => { CL.cls = s.exists() ? s.data() : null; if (CL.cls && !CL.cls.m[clMe()]) { CL.cls = null; CL.err = clL('You’re no longer in this class.', 'คุณไม่ได้อยู่ในห้องเรียนนี้แล้ว'); } rr(); }, e => { CL.err = clErr(e); rr(); }));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'sets'), s => { CL.sets = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.g || '~').localeCompare(String(b.g || '~'), undefined, { numeric: true }) || ({ rc: 0, laq: 1, qf: 2 }[a.k] ?? 3) - ({ rc: 0, laq: 1, qf: 2 }[b.k] ?? 3) || (a.at || 0) - (b.at || 0)); rr(); }, () => {}));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'scores'), s => { CL.scores = s.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {}));
-  CL.un.push(F.onSnapshot(clRef('classes', cid, 'live', 'now'), s => { const was = CL.live && CL.live.qi; CL.live = s.exists() ? s.data() : null; if (CL.live && CL.lv && (CL.lv.rid !== CL.live.rid || CL.live.qi !== was)) { if (CL.lv.rid !== CL.live.rid) CL.lv = null; else { CL.lv.pick = null; CL.lv.shown = Date.now(); } } rr(); }, () => {}));
+  CL.un.push(F.onSnapshot(clRef('classes', cid, 'live', 'now'), s => { const was = CL.live && CL.live.qi; const pst = CL.live && CL.live.st; CL.live = s.exists() ? s.data() : null; if (CL.lv && CL.live && CL.live.st === 'rev' && pst === 'q') clSfx('reveal'); if (CL.live && CL.lv && (CL.lv.rid !== CL.live.rid || CL.live.qi !== was)) { if (CL.lv.rid !== CL.live.rid) CL.lv = null; else { CL.lv.pick = null; CL.lv.shown = Date.now(); } } rr(); }, () => {}));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'live', 'now', 'ans'), s => { CL.ans = s.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {}));
   render();
 }
@@ -165,28 +165,76 @@ function clLvKey(gid, i){ return 'g_' + gid + '_' + i; }
 function clStars(p){ return p == null ? 0 : p >= 100 ? 3 : p >= 85 ? 2 : p >= 70 ? 1 : 0; }
 function clStarRow(n, big){ return '<span class="cl-stars' + (big ? ' big' : '') + '" aria-label="' + n + ' ' + clL(n === 1 ? 'star' : 'stars', 'ดาว') + '">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>'; }
 function clGameStat(g){ const best = clMyScore().best || {}, L = g.lv || [], st = L.map((l, i) => clStars(best[clLvKey(g.id, i)])); const open = i => i === 0 || st[i - 1] >= 1; return { st, open, done: st.filter(x => x > 0).length, stars: st.reduce((a, b) => a + b, 0), next: L.findIndex((l, i) => open(i) && st[i] === 0) }; }
+/* the tower: each topic is a floor, each level a block on the floor's two front faces; the list beside it is the accessible control */
+function clTowerFloors(L){
+  const chs = [...new Set(L.map(l => l.ch))], per = chs.map(ch => L.map((l, i) => i).filter(i => L[i].ch === ch));
+  const k = 3, cap = 2 * k - 1, fl = [];
+  per.forEach((idx, c) => { for (let p = 0; p < idx.length; p += cap) fl.push({ ch: chs[c], idx: idx.slice(p, p + cap), part: p ? Math.floor(p / cap) + 1 : 0 }); });
+  return { k, fl };
+}
+function clTower(g, G){
+  const L = g.lv || [], T = clTowerFloors(L), k = T.k, F = T.fl.length, S = 30, c = .866;
+  const P = (x, y, z) => [+((x - y) * c * S).toFixed(1), +((x + y) * .5 * S - z * S).toFixed(1)];
+  const poly = (pts, cls, extra) => '<polygon class="' + cls + '" points="' + pts.map(p => p.join(',')).join(' ') + '"' + (extra || '') + '/>';
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const quad = (q, u0, u1, v0, v1) => { const at = (u, v) => lerp(lerp(q[3], q[2], u), lerp(q[0], q[1], u), v); return [at(u0, v1), at(u1, v1), at(u1, v0), at(u0, v0)].map(p => p.map(n => +n.toFixed(1))); };
+  const H = 1.25, top = F + H + 1.6, minX = -k * c * S - 8, maxX = k * c * S + 4 * S, minY = P(k / 2, k / 2, top)[1] - 10, maxY = P(k + .5, k + .5, -.4)[1] + 8;
+  let out = '';
+  // base plate
+  const b0 = -.6, b1 = k + .6;
+  out += poly([P(b0, b1, 0), P(b1, b1, 0), P(b1, b1, -.4), P(b0, b1, -.4)], 'tw-bl') + poly([P(b1, b0, 0), P(b1, b1, 0), P(b1, b1, -.4), P(b1, b0, -.4)], 'tw-br') + poly([P(b0, b0, 0), P(b1, b0, 0), P(b1, b1, 0), P(b0, b1, 0)], 'tw-bt');
+  T.fl.forEach((f, z) => {
+    const reached = f.idx.some(i => G.open(i)), done = f.idx.every(i => G.st[i] >= 1);
+    out += '<g class="tw-floor' + (reached ? '' : ' ghost') + (done ? ' fdone' : '') + '">';
+    for (let s = 0; s < 2 * k - 1; s++){
+      const i = f.idx[s], faces = [];
+      if (s <= k - 1) faces.push(['L', [P(s, k, z + 1), P(s + 1, k, z + 1), P(s + 1, k, z), P(s, k, z)]]);
+      if (s >= k - 1){ const y = 2 * k - 2 - s; faces.push(['R', [P(k, y, z + 1), P(k, y + 1, z + 1), P(k, y + 1, z), P(k, y, z)]]); }
+      if (i == null){ faces.forEach(([side, q]) => { out += poly(q, 'tw-' + side + ' st'); }); continue; }
+      const n = G.st[i], lock = !G.open(i), cur = i === G.next, cls = lock ? 'lock' : n ? 'done s' + n : cur ? 'cur' : 'open';
+      out += '<g class="tw-lv ' + cls + (CL.pop === g.id + ':' + i ? ' pop' : '') + '" data-act="cl-lv" data-v="' + i + '"><title>' + esc(clL('Level ', 'ด่าน ') + (i + 1) + ': ' + L[i].n) + '</title>';
+      faces.forEach(([side, q], fi) => { const w = quad(q, .2, .8, .18, .78); out += poly(q, 'tw-' + side) + poly(w, 'tw-w');
+        const m = [(w[0][0] + w[2][0]) / 2, (w[0][1] + w[2][1]) / 2]; if (fi) return;
+        out += '<text class="tw-t" x="' + m[0].toFixed(1) + '" y="' + (m[1] + 4).toFixed(1) + '">' + (n ? '★'.repeat(n) : lock ? '' : (i + 1)) + '</text>'; });
+      out += '</g>';
+    }
+    out += '<polyline class="tw-sep' + (f.part ? '' : ' top') + '" points="' + [P(0, k, z), P(k, k, z), P(k, 0, z)].map(p => p.join(',')).join(' ') + '"/>';
+    const lp = P(k, 0, z + .5); if (!f.part) out += '<text class="tw-lab" x="' + (lp[0] + 10) + '" y="' + (lp[1] + 4) + '">' + esc(f.ch ? (/^\d/.test(f.ch) ? clL('Topic ', 'หัวข้อ ') + f.ch : f.ch) : clL('Levels', 'ด่าน')) + (T.fl.filter(x => x.ch === f.ch).every(x => x.idx.every(i => G.st[i] >= 1)) ? ' ✓' : '') + '</text>'; out += '</g>';
+  });
+  const all = G.done === L.length && L.length, a0 = (k - 1) / 2, a1 = a0 + 1, ap = P(k / 2, k / 2, F + H);
+  out += '<g class="tw-roof' + (all ? ' won' : '') + '">' + poly([P(0, 0, F), P(k, 0, F), P(k, k, F), P(0, k, F)], 'tw-top') + poly([P(.18, .18, F), P(k - .18, .18, F), P(k - .18, k - .18, F), P(.18, k - .18, F)], 'tw-top2') +
+    poly([P(a0, a1, F), P(a1, a1, F), ap], 'tw-rl') + poly([P(a1, a1, F), P(a1, a0, F), ap], 'tw-rr') +
+    '<line class="tw-pole" x1="' + ap[0] + '" y1="' + ap[1] + '" x2="' + ap[0] + '" y2="' + (ap[1] - 1.5 * S) + '"/>' +
+    '<path class="tw-flag" d="M' + ap[0] + ' ' + (ap[1] - 1.5 * S) + ' l' + (S * .9) + ' ' + (S * .3) + ' l' + (-S * .9) + ' ' + (S * .3) + 'z"/></g>';
+  return '<svg class="tw" viewBox="' + [minX, minY, maxX - minX, maxY - minY].map(n => n.toFixed(0)).join(' ') + '" role="img" aria-label="' + esc(clL('Tower: ', 'หอคอย: ') + G.done + '/' + L.length + clL(' levels built', ' ด่านที่สร้างแล้ว')) + '">' + out + '</svg>';
+}
 function clViewGame(games){
   const un = t => { const m = /unit\s*(\d+)/i.exec(t || ''); return m ? +m[1] : 999; };
   games = games.slice().sort((a, b) => (un(a.t) - un(b.t)) || String(a.t).localeCompare(String(b.t), undefined, { numeric: true }));
   const g = games.find(x => x.id === CL.gid) || games[0]; CL.gid = g.id;
-  const L = g.lv || [], G = clGameStat(g), host = clHost(), chs = [...new Set(L.map(l => l.ch))];
-  const XS = [150, 235, 150, 65], H = 118;
-  const sec = ch => { const idx = L.map((l, i) => i).filter(i => L[i].ch === ch); const h = idx.length * H + 30;
-    const pts = idx.map((i, k) => [XS[i % 4], 50 + k * H]);
-    return '<section class="cl-chap"><h2>' + esc(ch ? clL('Topic ', 'หัวข้อ ') + ch : clL('Levels', 'ด่าน')) + '</h2><div class="cl-map" style="height:' + h + 'px">' +
-      '<svg class="cl-path" viewBox="0 0 300 ' + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + pts.map((p, k) => (k ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ') + '"/></svg>' +
-      idx.map((i, k) => { const lock = !G.open(i), cur = i === G.next, n = G.st[i];
-        return '<button type="button" class="cl-node' + (lock ? ' lock' : '') + (cur ? ' cur' : '') + (n ? ' done s' + n : '') + '" style="left:' + (pts[k][0] / 3) + '%;top:' + pts[k][1] + 'px" data-act="cl-lv" data-v="' + i + '" aria-label="' + esc(clL('Level ', 'ด่าน ') + (i + 1) + ': ' + L[i].n + (lock ? clL(', locked', ' ล็อกอยู่') : n ? ', ' + n + clL(' stars', ' ดาว') : '')) + '">' +
-          '<span class="cl-dotn">' + (lock ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : (i + 1)) + '</span>' + (n ? clStarRow(n) : '') + '<span class="cl-lname">' + esc(L[i].n) + '</span></button>'; }).join('') + '</div></section>'; };
+  const L = g.lv || [], G = clGameStat(g), host = clHost(), chs = [...new Set(L.map(l => l.ch))], snd = clSndOn();
+  const row = i => { const n = G.st[i], lock = !G.open(i), cur = i === G.next;
+    return '<li><button type="button" class="cl-lrow ' + (lock ? 'lock' : n ? 'done' : cur ? 'cur' : 'open') + '" data-act="cl-lv" data-v="' + i + '"' + (cur ? ' aria-current="step"' : '') + '>' +
+      '<span class="cl-lic" aria-hidden="true">' + (n ? '✓' : lock ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : cur ? '▶' : (i + 1)) + '</span>' +
+      '<span class="cl-ltx"><b>' + esc(L[i].n) + '</b><span class="small">' + clL('Level ', 'ด่าน ') + (i + 1) + ' · ' + (L[i].qs || []).length + ' ' + clL('questions', 'ข้อ') + (lock ? ' · ' + clL('locked', 'ล็อกอยู่') : '') + '</span></span>' + (n ? clStarRow(n) : '') + '</button></li>'; };
+  const list = chs.map(ch => { const idx = L.map((l, i) => i).filter(i => L[i].ch === ch), d = idx.filter(i => G.st[i] >= 1).length;
+    return '<h3 class="cl-lh"><span>' + esc(ch ? (/^\d/.test(ch) ? clL('Topic ', 'หัวข้อ ') + ch : ch) : clL('Levels', 'ด่าน')) + '</span><span class="small muted">' + d + '/' + idx.length + '</span></h3><ol class="cl-lrows">' + idx.map(row).join('') + '</ol>'; }).join('');
+  const key = g.id + ':' + G.next; if (CL.lscroll !== key){ CL.lscroll = key; setTimeout(() => { const box = document.querySelector('.cl-lvlist'), r = box && box.querySelector('.cl-lrow.cur'); if (box && r && box.scrollHeight > box.clientHeight + 4) box.scrollTop = r.offsetTop - box.offsetTop - 80; }, 40); }
+  if (CL.pop) setTimeout(() => { CL.pop = null; }, 1600);
   return '<div class="stack cl-game">' +
     (games.length > 1 ? '<div class="chips">' + games.map(x => '<button type="button" class="chip" data-act="cl-game" data-v="' + x.id + '" aria-pressed="' + (x.id === g.id) + '">' + esc(x.t) + (x.h ? ' · ' + clL('hidden', 'ซ่อน') : '') + '</button>').join('') + '</div>' : '') +
     '<section class="card cl-ghead"><div class="grow"><div class="small muted">' + clL('Revision game', 'เกมทบทวน') + (g.h ? ' · <b>' + clL('hidden from students', 'ซ่อนจากนักเรียน') + '</b>' : '') + '</div><h2 style="margin:2px 0 6px">' + esc(g.t) + '</h2>' +
       '<div class="cl-gbar"><i style="width:' + (L.length ? 100 * G.done / L.length : 0) + '%"></i></div><p class="small" style="margin:6px 0 0"><b>' + G.done + '/' + L.length + '</b> ' + clL('levels', 'ด่าน') + ' · <b>' + G.stars + '/' + L.length * 3 + '</b> ★</p></div>' +
-      (G.next >= 0 ? '<button type="button" class="btn primary" data-act="cl-lv" data-v="' + G.next + '">' + (G.done ? clL('Continue: level ', 'เล่นต่อ: ด่าน ') : clL('Start: level ', 'เริ่ม: ด่าน ')) + (G.next + 1) + '</button>' : G.done === L.length ? '<span class="pill good">' + clL('All levels cleared', 'ผ่านครบทุกด่าน') + '</span>' : '') + '</section>' +
-    '<p class="small muted" style="margin:0">' + clL('Score 70% to earn a star and unlock the next level; 85% for two stars, 100% for three. Replay any level to improve.', 'ได้ 70% เพื่อรับดาวและปลดล็อกด่านถัดไป 85% ได้ 2 ดาว 100% ได้ 3 ดาว เล่นซ้ำเพื่อทำคะแนนให้ดีขึ้นได้') + '</p>' +
-    chs.map(sec).join('') +
+      '<div class="row" style="gap:8px;align-items:center">' + clSndBtn(snd) +
+      (G.next >= 0 ? '<button type="button" class="btn primary" data-act="cl-lv" data-v="' + G.next + '">' + (G.done ? clL('Continue: level ', 'เล่นต่อ: ด่าน ') : clL('Start: level ', 'เริ่ม: ด่าน ')) + (G.next + 1) + '</button>' : G.done === L.length ? '<span class="pill good">' + clL('All levels cleared', 'ผ่านครบทุกด่าน') + '</span>' : '') + '</div></section>' +
+    '<div class="cl-gwrap"><div class="cl-scene">' + clTower(g, G) + '</div>' +
+      '<aside class="card cl-lvlist" aria-label="' + clL('Levels', 'ด่าน') + '"><h2 style="margin:0">' + clL('Levels', 'ด่าน') + '</h2><p class="small muted" style="margin:2px 0 6px">' + clL('Score 70% for a star and the next level. 85% for two stars, 100% for three.', 'ได้ 70% เพื่อรับดาวและด่านถัดไป 85% ได้ 2 ดาว 100% ได้ 3 ดาว') + '</p>' + list + '</aside></div>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="cl-prac" data-v="1">' + clL('Practice sets and live quiz', 'ชุดฝึกและควิซสด') + '</button>' + (host ? '<button type="button" class="btn ghost" data-act="cl-mng">' + clL('Manage games and sets', 'จัดการเกมและชุด') + '</button>' : '') + (G.done ? '<button type="button" class="linkbtn small" data-act="cl-reset" data-v="' + g.id + '">' + clL('Reset my stars', 'เริ่มดาวของฉันใหม่') + '</button>' : '') + '</div></div>';
 }
+/* sound: uses the site's own sound setting (off until turned on) */
+function clSndOn(){ const m = (typeof prefs === 'function' && prefs().sfx) || 'off'; return m !== 'off'; }
+function clSndBtn(on){ return '<button type="button" class="btn sm ghost cl-snd" data-act="cl-snd" aria-pressed="' + on + '" aria-label="' + (on ? clL('Sound on. Turn off', 'เสียงเปิดอยู่ ปิดเสียง') : clL('Sound off. Turn on', 'เสียงปิดอยู่ เปิดเสียง')) + '" title="' + (on ? clL('Sound on', 'เปิดเสียง') : clL('Sound off', 'ปิดเสียง')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>' + (on ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="m16 9 5 6M21 9l-5 6"/>') + '</svg></button>'; }
+function clSfx(k, a){ try { if (typeof sfx === 'function') sfx(k, false, a); } catch(e){} }
 /* ---------- manage (owner/helpers): select many, delete at once, rename, hide/show ---------- */
 function clViewManage(){
   const M = CL.mng, sel = M.sel, all = CL.sets.slice().sort((a, b) => ((a.k === 'game' ? 0 : 1) - (b.k === 'game' ? 0 : 1)) || String(a.g || '').localeCompare(String(b.g || ''), undefined, { numeric: true }) || String(a.t).localeCompare(String(b.t), undefined, { numeric: true }));
@@ -250,7 +298,11 @@ function clViewSolo(){
 function clViewLvDone(S){
   const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0, n = clStars(pct), g = CL.sets.find(x => x.id === S.gid), L = g ? g.lv : [], nx = S.lvi + 1 < L.length ? S.lvi + 1 : -1;
   const unlocked = nx >= 0 && n >= 1 && S.prev < 1;
-  return '<div class="stack cl-v"><section class="card stack cl-done">' + (S.party ? '' : (S.party = 1, typeof confetti === 'function' && n >= 1 ? confetti('var(--primary)') : '')) +
+  if (!S.snd){ S.snd = 1; const ch = L[S.lvi] && L[S.lvi].ch, best = clMyScore().best || {}, floor = n >= 1 && S.prev < 1 && L.every((l, i) => l.ch !== ch || i === S.lvi || clStars(best[clLvKey(S.gid, i)]) >= 1);
+    if (n) clSfx('stars', n); else clSfx('no');
+    if (floor) setTimeout(() => clSfx('floor'), 380 * n + 250); else if (unlocked) setTimeout(() => clSfx('unlock'), 380 * n + 200);
+    if (unlocked) CL.pop = S.gid + ':' + nx; }
+  return '<div class="stack cl-v"><section class="card stack cl-done">' + (S.party ? '' : (S.party = 1, (() => { try { SFX.last.win = Date.now(); } catch(e){} })(), typeof confetti === 'function' && n >= 1 ? confetti('var(--primary)') : '')) +
     '<div class="small muted">' + clL('Level ', 'ด่าน ') + (S.lvi + 1) + ' · ' + esc(S.lvn || '') + '</div>' + clStarRow(n, true) +
     '<h1 style="margin:0">' + (n === 3 ? clL('Perfect!', 'สมบูรณ์แบบ!') : n === 2 ? clL('Great work', 'เยี่ยมมาก') : n === 1 ? clL('Level cleared', 'ผ่านด่านแล้ว') : clL('Not quite yet', 'ยังไม่ผ่าน')) + '</h1>' +
     '<p style="margin:0">' + S.mk + '/' + S.mt + ' ' + clL('marks', 'คะแนนเก็บ') + ' (' + pct + '%) · +' + S.pts + ' ' + clL('points', 'คะแนน') + '</p>' +
@@ -300,6 +352,7 @@ function clViewLive(){
 }
 let CL_TICK = null;
 function clTick(){ clearInterval(CL_TICK); CL_TICK = setInterval(() => {
+  if (route() === 'class' && CL.live && CL.live.st === 'q' && CL.lv){ const left = CL_LT - Math.floor((Date.now() - (CL.lv.shown || Date.now())) / 1000), tk = CL.live.qi + ':' + left; if (left >= 1 && left <= 5 && CL.lv.tk !== tk){ CL.lv.tk = tk; clSfx('tick'); } }
   if (route() !== 'class' || !CL.live || CL.live.st !== 'q' || !CL.lv || !clHost() || CL.lv.auto === CL.live.qi) return;
   const P = CL.ans.filter(a => a.rid === CL.live.rid), all = P.length && P.every(a => a.qi === CL.live.qi);
   if (all || Date.now() - (CL.lv.shown || 0) > (CL_LT + 1) * 1000){ CL.lv.auto = CL.live.qi; clLive({ st: 'rev' }); }
@@ -359,7 +412,8 @@ async function clAct(act, v, b){
         toast(clL('Stars reset. Start again from level 1.', 'เริ่มดาวใหม่แล้ว เริ่มจากด่าน 1')); return true; }
       case 'cl-game': CL.gid = v; render(); return true;
       case 'cl-game-del': if (!confirmInline(b, clL('Tap again to remove the game for everyone', 'แตะอีกครั้งเพื่อลบเกมสำหรับทุกคน'))) return true; await F.deleteDoc(clRef('classes', CL.cid, 'sets', v)); CL.gid = null; render(); return true;
-      case 'cl-lv': { const g = CL.sets.find(x => x.id === CL.gid) || CL.sets.find(x => x.k === 'game'); if (!g) return true; const i = +v, G = clGameStat(g);
+      case 'cl-snd': { const on = !clSndOn(); prefs().sfx = on ? 'all' : 'off'; prefs().sfxAsked = 1; commit(); if (on) sfx('unlock', true); return true; }
+      case 'cl-lv': { const g = CL.sets.find(x => x.id === CL.gid) || CL.sets.find(x => x.k === 'game'); if (!g) return true; const i = +v, G = clGameStat(g); clSfx('tap');
         if (!G.open(i)){ toast(clL('Score 70% on level ' + i + ' to unlock this one.', 'ทำให้ได้ 70% ในด่าน ' + i + ' เพื่อปลดล็อกด่านนี้')); return true; }
         const l = g.lv[i]; CL.solo = { sid: clLvKey(g.id, i), gid: g.id, lvi: i, lvn: l.n, prev: G.st[i], qs: clShuffle(l.qs).slice(0, 10).map(clPrep), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-kf': CL.kf = v; render(); return true;
@@ -386,12 +440,12 @@ async function clAct(act, v, b){
         const id = E.id === 'new' ? clCode(16).toLowerCase() : E.id; await F.setDoc(clRef('classes', CL.cid, 'sets', id), { t, qs: p.qs, by: clName(), at: Date.now() }, { merge: true }); CL.edit = null; toast(clL('Set saved.', 'บันทึกชุดแล้ว')); render(); return true; }
       case 'cl-del-set': if (!confirmInline(b, clL('Tap again to delete', 'แตะอีกครั้งเพื่อลบ'))) return true; await F.deleteDoc(clRef('classes', CL.cid, 'sets', v)); CL.edit = null; render(); return true;
       case 'cl-solo': { const s = CL.sets.find(x => x.id === v); if (!s || !(s.qs || []).length) return true; CL.solo = { sid: s.id, qs: clShuffle(s.qs).slice(0, 15).map(clPrep), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; CL.tab = 'play'; render(); window.scrollTo({ top: 0 }); return true; }
-      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; S.mt++; if (S.right){ S.run++; S.mk++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; try { sfx('ok'); } catch(e){} } else { S.run = 0; S.miss.push(q.q); try { sfx('no'); } catch(e){} } render(); return true; }
+      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; S.mt++; if (S.right){ S.run++; S.mk++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; clSfx('ok', S.run); } else { S.run = 0; S.miss.push(q.q); clSfx('no'); } render(); return true; }
       case 'cl-rc-show': { const S = CL.solo, q = S.qs[S.i], t = (document.getElementById('cl-rc') || {}).value || ''; S.typed = t.trim().slice(0, 2000); S.reveal = true; S.tick = clAutoTick(S.typed, q.m); S.done = false; render(); return true; }
       case 'cl-rc-tick': { const S = CL.solo; if (S.done) return true; const j = +v; if (S.tick.has(j)) S.tick.delete(j); else S.tick.add(j); render(); return true; }
       case 'cl-rc-done': { const S = CL.solo, q = S.qs[S.i], got = S.tick.size, full = got === q.m.length; S.done = true; S.mt += q.m.length; S.mk += got;
         if (full){ S.run++; } else S.run = 0; if (!full) S.miss.push(q.q);
-        S.last = got * 10 + (full ? 5 + Math.min(10, (S.run - 1) * 2) : 0); S.pts += S.last; try { sfx(full ? 'ok' : got ? 'ok' : 'no'); } catch(e){} render(); return true; }
+        S.last = got * 10 + (full ? 5 + Math.min(10, (S.run - 1) * 2) : 0); S.pts += S.last; clSfx(got ? 'ok' : 'no', full ? S.run : 1); render(); return true; }
       case 'cl-solo-next': { const S = CL.solo; S.i++; S.pick = null; S.reveal = false; S.typed = ''; S.tick = new Set(); S.done = false; if (S.i >= S.qs.length){ const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0, bd = []; if (!(clMyScore().b || []).includes('first')) bd.push('first'); if (pct === 100) bd.push('perfect');
           render(); try { S.res = await clAddPoints(S.pts, { sid: S.sid, pct, b: bd }); } catch(e){ S.saveErr = clErr(e); } } render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-solo-x': CL.solo = null; render(); return true;
