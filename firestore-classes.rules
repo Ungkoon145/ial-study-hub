@@ -72,6 +72,12 @@
           && request.resource.data.pts is int;
         allow delete: if signed() && (u == me() || hostP());
       }
+      // anonymous per-question totals for a game: how many times answered (n) and how many right (r); no names
+      match /qstat/{gid} {
+        allow read: if memP();
+        allow create, update: if memP() && request.resource.data.keys().hasOnly(['n', 'r']);
+        allow delete: if hostP();
+      }
       match /live/{x} {
         allow read: if memP();
         allow write: if hostP();

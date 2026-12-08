@@ -55,6 +55,7 @@ function clOpen(cid){
   const F = clF(), fs = FB.fs, rr = () => { if (route() === 'class') render(); };
   CL.un.push(F.onSnapshot(clRef('classes', cid), s => { CL.cls = s.exists() ? s.data() : null; if (CL.cls && !CL.cls.m[clMe()]) { CL.cls = null; CL.err = clL('You’re no longer in this class.', 'คุณไม่ได้อยู่ในห้องเรียนนี้แล้ว'); } rr(); }, e => { CL.err = clErr(e); rr(); }));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'sets'), s => { CL.sets = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.g || '~').localeCompare(String(b.g || '~'), undefined, { numeric: true }) || ({ rc: 0, laq: 1, qf: 2 }[a.k] ?? 3) - ({ rc: 0, laq: 1, qf: 2 }[b.k] ?? 3) || (a.at || 0) - (b.at || 0)); rr(); }, () => {}));
+  CL.qst = {}; CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'qstat'), s => { CL.qst = {}; s.docs.forEach(d => { CL.qst[d.id] = d.data(); }); }, () => {}));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'scores'), s => { CL.scores = s.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {}));
   CL.un.push(F.onSnapshot(clRef('classes', cid, 'live', 'now'), s => { const was = CL.live && CL.live.qi; const pst = CL.live && CL.live.st; CL.live = s.exists() ? s.data() : null; if (CL.lv && CL.live && CL.live.st === 'rev' && pst === 'q') clSfx('reveal'); if (CL.live && CL.lv && (CL.lv.rid !== CL.live.rid || CL.live.qi !== was)) { if (CL.lv.rid !== CL.live.rid) CL.lv = null; else { CL.lv.pick = null; CL.lv.shown = Date.now(); } } rr(); }, () => {}));
   CL.un.push(F.onSnapshot(F.collection(fs, 'classes', cid, 'live', 'now', 'ans'), s => { CL.ans = s.docs.map(d => ({ id: d.id, ...d.data() })); rr(); }, () => {}));
@@ -213,14 +214,16 @@ function clMath(s){
    score 1 = multiple choice or recall (Name/State/Define…), 2 = Describe/Outline or 1–2 marks, 3 = Explain/Compare or 3–4 marks, 4 = Evaluate/Discuss or 5+ marks.
    A Difficulty column in the spreadsheet wins. Ties keep the shorter question first, then the file's order. */
 const CL_CMD = [[/^(name|state|give|identify|define|list|label|what\s+(is|are|was|were|does|do)|which|who|when|where|true or false)\b/i, 1], [/^(describe|outline|calculate|suggest|determine|draw|complete|sketch|how\s+(many|much|does|do))\b/i, 2], [/^(explain|compare|deduce|justify|predict|show that|contrast|interpret|why)\b/i, 3], [/^(evaluate|discuss|analy[sz]e|assess|explain fully|critically)\b/i, 4]];
-function clDiff(q){
+function clDiff(q, gid){
+  const st = gid && CL.qst && CL.qst[gid], k = st && clKey(q.q), n = st && st.n && st.n[k] || 0;
+  if (n >= 5){ const p = ((st.r && st.r[k]) || 0) / n; return p >= .85 ? 1 : p >= .65 ? 2 : p >= .4 ? 3 : 4; }
   if (q.d) return q.d;
   if (Array.isArray(q.a) && q.a.length >= 2) return 1;
   const m = (q.m || []).length || 1, mk = m <= 2 ? 2 : m <= 4 ? 3 : 4, t = String(q.q || '').replace(/^\s*(\(?[a-z0-9]{1,3}[.)]\s+)+/i, '').trim(), c = CL_CMD.find(r => r[0].test(t));
   let s = c ? Math.max(c[1], m >= 3 ? mk : 1) : mk; if (m === 1 && String(q.m[0] || '').length > 120) s++; return Math.min(4, s);
 }
-function clRank(qs){
-  const r = qs.map((q, i) => ({ q, i, d: clDiff(q), n: String(q.q || '').length })).sort((a, b) => (a.d - b.d) || (a.n - b.n) || (a.i - b.i)).map(x => x.q);
+function clRank(qs, gid){
+  const r = qs.map((q, i) => ({ q, i, d: clDiff(q, gid), n: String(q.q || '').length })).sort((a, b) => (a.d - b.d) || (a.n - b.n) || (a.i - b.i)).map(x => x.q);
   const isM = q => Array.isArray(q.a) && q.a.length >= 2, mc = r.filter(isM);
   if (mc.length >= 2 && mc.length < r.length){ const last = mc[mc.length - 1]; r.splice(r.indexOf(last), 1); r.push(last); }
   return r;
@@ -276,7 +279,17 @@ function clViewProg(){
     '<p class="small muted" style="margin:0">' + clL('Stars per level for each member. ↻ means the level needs a refresh. Answers, marks and mistakes stay private.', 'ดาวในแต่ละด่านของสมาชิก ↻ หมายถึงด่านต้องทบทวน คำตอบ คะแนนเก็บ และข้อผิดยังเป็นส่วนตัว') + '</p>' +
     '<div class="cl-grid-wrap"><table class="cl-grid"><thead><tr><th scope="col">' + clL('Member', 'สมาชิก') + '</th><th scope="col">' + clL('Done', 'ผ่าน') + '</th>' + L.map((l, i) => '<th scope="col" title="' + esc(l.n) + '">' + (i + 1) + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map(r => '<tr><th scope="row">' + esc(r.n) + '</th><td>' + r.done + '/' + L.length + '</td>' + r.st.map((n, i) => '<td class="s' + n + (r.due[i] ? ' due' : '') + '" title="' + esc(L[i].n) + ': ' + n + ' ★' + (r.due[i] ? ' ↻' : '') + '">' + (n ? n + (r.due[i] ? '↻' : '') : '') + '</td>').join('') + '</tr>').join('') +
-    '</tbody></table></div></section>';
+    '</tbody></table></div>' + clMissedHtml(g) + '</section>';
+}
+function clMissedHtml(g){
+  const st = CL.qst && CL.qst[g.id]; if (!st || !st.n) return '';
+  const byK = {}; (g.lv || []).forEach((l, li) => (l.qs || []).forEach(q => { byK[clKey(q.q)] = { q, li }; }));
+  const rows = Object.keys(st.n).filter(k => byK[k] && st.n[k] >= 5).map(k => ({ k, n: st.n[k], p: Math.round(100 * ((st.r && st.r[k]) || 0) / st.n[k]) })).sort((a, b) => a.p - b.p || b.n - a.n);
+  const hard = rows.filter(r => r.p < 70).slice(0, 6);
+  if (rows.length && !hard.length) return '<p class="small muted" style="margin:0">' + clL('No question is often missed yet: every question answered 5+ times is right at least 70% of the time.', 'ยังไม่มีข้อที่มักตอบผิด ทุกข้อที่ตอบ 5 ครั้งขึ้นไปถูกอย่างน้อย 70%') + '</p>';
+  if (!rows.length) return '<p class="small muted" style="margin:0">' + clL('Once questions have been answered 5 times, the ones the class finds hardest will show here, and levels will put easier questions first. Totals are anonymous.', 'เมื่อคำถามถูกตอบครบ 5 ครั้ง ข้อที่ห้องพบว่ายากที่สุดจะแสดงที่นี่ และด่านจะเรียงข้อง่ายก่อน ยอดรวมไม่ระบุตัวตน') + '</p>';
+  return '<h3 style="margin:8px 0 0">' + clL('Often missed', 'ข้อที่มักตอบผิด') + '</h3><p class="small muted" style="margin:0">' + clL('Anonymous class totals: nobody, including you, can see who answered what.', 'ยอดรวมของห้องแบบไม่ระบุตัวตน ไม่มีใครเห็นว่าใครตอบอะไร รวมถึงคุณ') + '</p><ol class="cl-often">' +
+    hard.map(r => '<li><span class="grow">' + esc(clMath(byK[r.k].q.q)) + '<span class="small muted"> · ' + clL('Level ', 'ด่าน ') + (byK[r.k].li + 1) + '</span></span><b>' + r.p + '%</b><span class="small muted">' + clL('right of ', 'ถูก จาก ') + r.n + '</span></li>').join('') + '</ol>';
 }
 
 /* ---------- live quiz banner on every tab ---------- */
@@ -541,7 +554,7 @@ async function clAct(act, v, b){
         finally { M.busy = ''; render(); } return true; }
       case 'cl-m-del': { const M = CL.mng, ids = [...M.sel]; if (!ids.length) return true; if (!confirmInline(b, clL('Tap again to delete ' + ids.length, 'แตะอีกครั้งเพื่อลบ ' + ids.length))) return true;
         M.busy = clL('Deleting…', 'กำลังลบ…'); render();
-        try { await Promise.all(ids.map(id => F.deleteDoc(clRef('classes', CL.cid, 'sets', id)))); M.sel = new Set(); if (ids.includes(CL.gid)) CL.gid = null; toast(clL(ids.length + ' deleted.', 'ลบแล้ว ' + ids.length + ' รายการ')); }
+        try { await Promise.all(ids.map(id => F.deleteDoc(clRef('classes', CL.cid, 'sets', id)))); ids.forEach(id => { if (CL.qst && CL.qst[id]) F.deleteDoc(clRef('classes', CL.cid, 'qstat', id)).catch(() => {}); }); M.sel = new Set(); if (ids.includes(CL.gid)) CL.gid = null; toast(clL(ids.length + ' deleted.', 'ลบแล้ว ' + ids.length + ' รายการ')); }
         finally { M.busy = ''; render(); } return true; }
       case 'cl-reset': { if (!confirmInline(b, clL('Tap again: your stars here go back to zero', 'แตะอีกครั้ง: ดาวของคุณในเกมนี้จะเริ่มใหม่'))) return true;
         const cur = clMyScore(), best = Object.assign({}, cur.best || {}), pre = 'g_' + v + '_'; Object.keys(best).forEach(k => { if (k.indexOf(pre) === 0) delete best[k]; });
@@ -555,11 +568,11 @@ async function clAct(act, v, b){
         CL.pre = { gid: g.id, i }; CL.solo = null; render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-pre-x': CL.pre = null; render(); return true;
       case 'cl-lv-go': { const P = CL.pre, g = P && CL.sets.find(x => x.id === P.gid); if (!g) return true; const i = P.i, G = clGameStat(g), l = g.lv[i]; CL.pre = null;
-        CL.solo = { sid: clLvKey(g.id, i), gid: g.id, lvi: i, lvn: l.n, prev: G.st[i], rf: G.st[i] >= 1, qs: clRank(clShuffle(l.qs).slice(0, 10)).map(q => Object.assign(clPrep(q), { lv: i })), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
+        CL.solo = { sid: clLvKey(g.id, i), gid: g.id, lvi: i, lvn: l.n, prev: G.st[i], rf: G.st[i] >= 1, qs: clRank(clShuffle(l.qs).slice(0, 10), g.id).map(q => Object.assign(clPrep(q), { lv: i })), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-fix': { const g = CL.sets.find(x => x.id === CL.gid); if (!g) return true; const ch = v === '\u0000' ? null : v, ks = new Set(clMissFor(g, ch)), qs = [];
         (g.lv || []).forEach((l, li) => (l.qs || []).forEach(q => { if (ks.has(clKey(q.q)) && clMissAll(g.id)[clKey(q.q)].lv === li) qs.push(Object.assign({}, q, { lv: li })); }));
         if (!qs.length){ toast(clL('Nothing to fix here.', 'ไม่มีข้อให้แก้ที่นี่')); return true; }
-        CL.solo = { sid: null, fix: v, gid: g.id, lvn: clL('Fix my mistakes', 'แก้ข้อที่ผิด'), qs: clRank(clShuffle(qs).slice(0, 10)).map(q => Object.assign(clPrep(q), { lv: q.lv })), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
+        CL.solo = { sid: null, fix: v, gid: g.id, lvn: clL('Fix my mistakes', 'แก้ข้อที่ผิด'), qs: clRank(clShuffle(qs).slice(0, 10), g.id).map(q => Object.assign(clPrep(q), { lv: q.lv })), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-rc-one': { const S = CL.solo; if (!S || S.done) return true; S.tick = +v ? new Set([0]) : new Set(); return clAct('cl-rc-done', '', b); }
       case 'cl-pg': CL.pg = v; render(); return true;
       case 'cl-kf': CL.kf = v; render(); return true;
@@ -586,18 +599,19 @@ async function clAct(act, v, b){
         const id = E.id === 'new' ? clCode(16).toLowerCase() : E.id; await F.setDoc(clRef('classes', CL.cid, 'sets', id), { t, qs: p.qs, by: clName(), at: Date.now() }, { merge: true }); CL.edit = null; toast(clL('Set saved.', 'บันทึกชุดแล้ว')); render(); return true; }
       case 'cl-del-set': if (!confirmInline(b, clL('Tap again to delete', 'แตะอีกครั้งเพื่อลบ'))) return true; await F.deleteDoc(clRef('classes', CL.cid, 'sets', v)); CL.edit = null; render(); return true;
       case 'cl-solo': { const s = CL.sets.find(x => x.id === v); if (!s || !(s.qs || []).length) return true; CL.solo = { sid: s.id, qs: clShuffle(s.qs).slice(0, 15).map(clPrep), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; CL.tab = 'play'; render(); window.scrollTo({ top: 0 }); return true; }
-      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; S.mt++; if (S.right){ S.run++; S.mk++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; clSfx('ok', S.run); } else { S.run = 0; S.miss.push(q.q); clSfx('no'); } if (S.gid) clMissMark(S.gid, q.lv, q, S.right); render(); return true; }
+      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; S.mt++; if (S.right){ S.run++; S.mk++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; clSfx('ok', S.run); } else { S.run = 0; S.miss.push(q.q); clSfx('no'); } if (S.gid) clMissMark(S.gid, q.lv, q, S.right); if (S.lvi != null) (S.ans = S.ans || []).push([clKey(q.q), S.right]); render(); return true; }
       case 'cl-rc-show': { const S = CL.solo, q = S.qs[S.i], t = (document.getElementById('cl-rc') || {}).value || ''; S.typed = t.trim().slice(0, 2000); S.reveal = true; S.tick = clAutoTick(S.typed, q.m); S.done = false; render(); return true; }
       case 'cl-rc-tick': { const S = CL.solo; if (S.done) return true; const j = +v; if (S.tick.has(j)) S.tick.delete(j); else S.tick.add(j); render(); return true; }
       case 'cl-rc-done': { const S = CL.solo, q = S.qs[S.i], got = S.tick.size, full = got === q.m.length; S.done = true; S.mt += q.m.length; S.mk += got;
         if (full){ S.run++; } else S.run = 0; if (!full) S.miss.push(q.q);
-        S.last = got * 10 + (full ? 5 + Math.min(10, (S.run - 1) * 2) : 0); S.pts += S.last; clSfx(got ? 'ok' : 'no', full ? S.run : 1); if (S.gid) clMissMark(S.gid, q.lv, q, full); render(); return true; }
+        S.last = got * 10 + (full ? 5 + Math.min(10, (S.run - 1) * 2) : 0); S.pts += S.last; clSfx(got ? 'ok' : 'no', full ? S.run : 1); if (S.gid) clMissMark(S.gid, q.lv, q, full); if (S.lvi != null) (S.ans = S.ans || []).push([clKey(q.q), full]); render(); return true; }
       case 'cl-solo-next': { const S = CL.solo; S.i++; S.pick = null; S.reveal = false; S.typed = ''; S.tick = new Set(); S.done = false; if (S.i >= S.qs.length){ const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0, bd = []; if (!(clMyScore().b || []).includes('first')) bd.push('first'); if (pct === 100) bd.push('perfect');
           const set = {}; if (S.lvi != null){ const best = clMyScore().best || {}, rk = clRk(S.gid, S.lvi), vk = clVk(S.gid, S.lvi), dn = clDay(), due = best[rk], v0 = best[vk] || 3;
             if (pct >= 70){ if (S.prev < 1 || due == null){ set[vk] = 3; set[rk] = dn + 3; } else if (dn >= due){ const nv = CL_GAPS[Math.min(CL_GAPS.length - 1, CL_GAPS.indexOf(v0) + 1)] || 7; set[vk] = nv; set[rk] = dn + nv; S.shine = 1; } }
             else if (S.prev >= 1){ set[vk] = 3; set[rk] = dn; }
             if (S.rf){ S.pts = Math.round(S.pts / 2); S.half = 1; } }
           try { commitQuiet(); } catch(e){}
+          if (S.lvi != null && S.ans && S.ans.length){ const n = {}, r = {}; S.ans.forEach(([k, ok]) => { n[k] = F.increment(1); if (ok) r[k] = F.increment(1); }); const d = Object.keys(r).length ? { n, r } : { n }; F.setDoc(clRef('classes', CL.cid, 'qstat', S.gid), d, { merge: true }).catch(() => {}); }
           render(); try { S.res = await clAddPoints(S.pts, S.sid ? { sid: S.sid, pct, b: bd, set } : { b: bd }); } catch(e){ S.saveErr = clErr(e); } } render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-solo-x': CL.solo = null; render(); return true;
       case 'cl-imp': CL.imp = { st: 'pick' }; render(); return true;
@@ -769,6 +783,7 @@ function clViewImport(){
   }
   return '<section class="card stack"><div class="card-h"><h2>' + clL('Import from a spreadsheet', 'นำเข้าจากสเปรดชีต') + '</h2></div>' +
     '<p style="margin:0">' + clL('Choose an Excel (.xlsx) or CSV file with a Question column, an Answer column and, if you like, a Topic column. Write answers as mark points: “1. …; 2. …”.', 'เลือกไฟล์ Excel (.xlsx) หรือ CSV ที่มีคอลัมน์คำถาม คำตอบ และหัวข้อ (ถ้ามี) เขียนคำตอบเป็นจุดให้คะแนน: “1. …; 2. …”') + '</p>' +
+    '<p class="small" style="margin:0">' + clL('New to this? Start from the template: it has the right columns, examples of mark points, formulas and long-answer questions, and a sheet of tips.', 'เพิ่งเริ่มใช่ไหม เริ่มจากแม่แบบ: มีคอลัมน์ที่ถูกต้อง ตัวอย่างจุดให้คะแนน สูตร คำถามยาว และแผ่นคำแนะนำ') + ' <a href="templates/ial-revise-question-template.xlsx" download>' + clL('Template (.xlsx)', 'แม่แบบ (.xlsx)') + '</a> · <a href="templates/ial-revise-question-template.csv" download>' + clL('Template (.csv)', 'แม่แบบ (.csv)') + '</a></p>' +
     '<label class="btn primary cl-file"><input type="file" id="cl-file" accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>' + clL('Choose file', 'เลือกไฟล์') + '</label>' +
     (I.err ? '<p class="small cl-errl" style="margin:0">' + esc(I.err) + '</p>' : '') +
     '<p class="small muted" style="margin:0">' + clL('The file is read on this device and isn’t uploaded; only the question sets are saved, and only this class’s members can see them.', 'ไฟล์ถูกอ่านบนอุปกรณ์นี้และไม่ได้อัปโหลด บันทึกเฉพาะชุดคำถาม และเฉพาะสมาชิกห้องนี้เท่านั้นที่เห็น') + '</p>' +

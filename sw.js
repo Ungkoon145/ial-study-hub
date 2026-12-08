@@ -1,15 +1,16 @@
 /* Offline support: keeps the app on the device so it opens and works with no internet.
-   App files come from the saved copy first (fast on weak signal); a new version is saved whole when this file changes.
+   App files come from the saved copy first (fast on weak signal); a new version is saved whole when this file changes,
+   but unchanged files are only re-checked with the server (no re-download), which saves mobile data after each update.
    Papers and notes are PDFs on Pearson's and PMT's own sites. Papers a student saves for offline use (PMT only) are kept in 'ial-pdf' and open through ./offline-pdf?u=<url>. */
-const CACHE = 'ial-study-hub-20261208201627';
+const CACHE = 'ial-study-hub-20261208202620';
 const IMG = 'ial-img-1';      // PMT picture flashcards, saved as they're viewed or from Settings
 const LIB = 'ial-lib';        // sign-in and sync libraries (versioned URLs, so they never go stale)
-const FILES = ['./', './index.html', './privacy.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
+const FILES = ['./index.html', './privacy.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
   './papers.js', './topicqs.js', './practiceqs.js', './examqs.js', './bee.js', './mathnotes.js', './notes.js', './decks.js', './boundaries.js', './reports.js', './timetable.js', './tips.js', './practicals.js', './keyphrases.js', './roomfx.js', './rooms.js', './weekplan.js', './weeklymail.js', './stretch.js', './comps.js', './unidates.js', './classroom.js', './oldspec.js', './solutions.js', './deckquiz.js', './schools.js', './i18n.js', './tex.js', './katex/katex.min.js', './katex/katex.min.css', './katex/contrib/mhchem.min.js', './katex/fonts/KaTeX_AMS-Regular.woff2', './katex/fonts/KaTeX_Caligraphic-Bold.woff2', './katex/fonts/KaTeX_Caligraphic-Regular.woff2', './katex/fonts/KaTeX_Fraktur-Bold.woff2', './katex/fonts/KaTeX_Fraktur-Regular.woff2', './katex/fonts/KaTeX_Main-Bold.woff2', './katex/fonts/KaTeX_Main-BoldItalic.woff2', './katex/fonts/KaTeX_Main-Italic.woff2', './katex/fonts/KaTeX_Main-Regular.woff2', './katex/fonts/KaTeX_Math-BoldItalic.woff2', './katex/fonts/KaTeX_Math-Italic.woff2', './katex/fonts/KaTeX_SansSerif-Bold.woff2', './katex/fonts/KaTeX_SansSerif-Italic.woff2', './katex/fonts/KaTeX_SansSerif-Regular.woff2', './katex/fonts/KaTeX_Script-Regular.woff2', './katex/fonts/KaTeX_Size1-Regular.woff2', './katex/fonts/KaTeX_Size2-Regular.woff2', './katex/fonts/KaTeX_Size3-Regular.woff2', './katex/fonts/KaTeX_Size4-Regular.woff2', './katex/fonts/KaTeX_Typewriter-Regular.woff2', './fonts/sarabun-thai-400-normal.woff2', './fonts/sarabun-thai-600-normal.woff2', './fonts/sarabun-thai-700-normal.woff2', './fonts/sarabun-thai-800-normal.woff2', './fonts/atkinson-next-latin-400.woff2', './fonts/atkinson-next-latin-600.woff2', './fonts/atkinson-next-latin-700.woff2'];
 const NCACHE = 'ial-notif';   // upcoming reminders, written by the page
 const PDF = 'ial-pdf';        // past papers saved for offline use, written by the page
 const KEEP = [CACHE, IMG, LIB, NCACHE, PDF];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 async function saved(name, req){
   const c = await caches.open(name), hit = await c.match(req, { ignoreSearch: true });
