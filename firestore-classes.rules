@@ -1,0 +1,84 @@
+    // ---------- Classrooms (classroom.js) ----------
+    // Paste inside `match /databases/{database}/documents { … }`, next to the other blocks.
+    // A class is visible only to its members. People ask to join with a code and the owner or a helper approves them.
+    // Only the owner and helpers change questions or run the live quiz; each member writes only their own score and answers.
+
+    // Each user's own list of classes they are in or waiting for.
+    match /cidx/{u} {
+      allow read, write: if request.auth != null && request.auth.uid == u;
+    }
+    // Invite codes: anyone signed in can look up one code; nobody can list them.
+    match /cinv/{code} {
+      allow get: if request.auth != null && code.size() == 8;
+      allow list: if false;
+      allow create: if request.auth != null && code.size() == 8
+        && request.resource.data.keys().hasOnly(['c', 'n', 'o', 'on'])
+        && request.resource.data.o == request.auth.uid
+        && get(/databases/$(database)/documents/classes/$(request.resource.data.c)).data.o == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.o == request.auth.uid;
+    }
+    match /classes/{cid} {
+      function signed() { return request.auth != null; }
+      function me() { return request.auth.uid; }
+      function isMem() { return signed() && me() in resource.data.m; }
+      function role() { return resource.data.m[me()].r; }
+      function isHost() { return isMem() && role() in ['owner', 'host']; }
+      function cls() { return get(/databases/$(database)/documents/classes/$(cid)).data; }
+      function memP() { return signed() && me() in cls().m; }
+      function hostP() { return memP() && cls().m[me()].r in ['owner', 'host']; }
+      function helperOk() {
+        let d = request.resource.data.m.diff(resource.data.m);
+        let add = d.addedKeys();
+        let rem = d.removedKeys();
+        return d.changedKeys().size() == 0 && add.size() + rem.size() <= 1
+          && (add.size() == 0 || (add.toList()[0] in resource.data.get('pend', {}) && request.resource.data.m[add.toList()[0]].r == 'member'))
+          && (rem.size() == 0 || resource.data.m[rem.toList()[0]].r == 'member');
+      }
+
+      allow get: if isMem();
+      allow list: if false;
+      allow create: if signed()
+        && request.resource.data.o == me()
+        && request.resource.data.m.keys().hasOnly([me()])
+        && request.resource.data.m[me()].r == 'owner'
+        && request.resource.data.n is string && request.resource.data.n.size() <= 40;
+      allow update: if
+        // the owner can change anything except who owns it
+        (isMem() && role() == 'owner' && request.resource.data.o == resource.data.o
+          && request.resource.data.m[resource.data.o].r == 'owner')
+        // helpers can, one person at a time: let in someone who asked, decline them, or remove a plain member
+        || (isHost() && role() == 'host'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m', 'pend'])
+          && helperOk())
+        // anyone signed in can add themselves (only) to the waiting list
+        || (signed() && !(me() in resource.data.m)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pend'])
+          && request.resource.data.pend.diff(resource.data.get('pend', {})).affectedKeys().hasOnly([me()]))
+        // a member (not the owner) can leave
+        || (isMem() && role() != 'owner'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m'])
+          && request.resource.data.m.diff(resource.data.m).affectedKeys().hasOnly([me()])
+          && !(me() in request.resource.data.m));
+      allow delete: if signed() && resource.data.o == me();
+
+      match /sets/{sid} {
+        allow read: if memP();
+        allow write: if hostP();
+      }
+      match /scores/{u} {
+        allow read: if memP();
+        allow create, update: if memP() && u == me()
+          && request.resource.data.keys().hasOnly(['n', 'pts', 'wk', 'st', 'last', 'b', 'best'])
+          && request.resource.data.pts is int;
+        allow delete: if signed() && (u == me() || hostP());
+      }
+      match /live/{x} {
+        allow read: if memP();
+        allow write: if hostP();
+        match /ans/{u} {
+          allow read: if memP();
+          allow create, update: if memP() && u == me();
+          allow delete: if signed() && (u == me() || hostP());
+        }
+      }
+    }
