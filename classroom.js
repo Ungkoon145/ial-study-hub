@@ -145,17 +145,44 @@ function clViewPlay(){
   const host = clHost(), me = clMyScore();
   if (CL.edit) return clViewEdit();
   if (CL.imp) return clViewImport();
-  const tf = CL.tf || 'all', kf = CL.kf || 'all', tags = [...new Set(CL.sets.map(x => x.g).filter(Boolean))], kinds = [...new Set(CL.sets.map(x => x.k || 'own'))];
-  const list = CL.sets.filter(x => (tf === 'all' || x.g === tf) && (kf === 'all' || (x.k || 'own') === kf));
+  const games = CL.sets.filter(x => x.k === 'game'), plain = CL.sets.filter(x => x.k !== 'game');
+  if (games.length && !CL.prac) return clViewGame(games);
+  const tf = CL.tf || 'all', kf = CL.kf || 'all', tags = [...new Set(plain.map(x => x.g).filter(Boolean))], kinds = [...new Set(plain.map(x => x.k || 'own'))];
+  const list = plain.filter(x => (tf === 'all' || x.g === tf) && (kf === 'all' || (x.k || 'own') === kf));
   const KN = { rc: clL('Written', 'เขียนตอบ'), qf: clL('Quick-fire', 'ปรนัย'), laq: clL('Long answers', 'คำถามยาว'), own: clL('Other', 'อื่น ๆ') };
   const sets = list.length ? '<ul class="cl-sets">' + list.map((s, i) => { const b = (me.best || {})[s.id], mc = clMcq(s).length, rc = clRecallN(s);
       return '<li class="card cl-set" style="--c:' + CL_COL[(s.k === 'qf' ? 1 : i) % 4] + '"><div class="grow"><h3>' + esc(s.t) + '</h3><p class="small muted" style="margin:2px 0 0">' + (s.qs || []).length + ' ' + clL('questions', 'ข้อ') + ' · ' + (rc && mc ? clL('mixed', 'ผสม') : rc ? clL('written answers', 'เขียนตอบ') : clL('quick-fire', 'ปรนัย')) + (b != null ? ' · ' + clL('your best ', 'ดีที่สุด ') + b + '%' : '') + '</p></div>' +
         '<div class="cl-setb"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + s.id + '">' + clL('Play', 'เล่น') + '</button>' + (host && mc ? '<button type="button" class="btn" data-act="cl-live-start" data-v="' + s.id + '">' + clL('Live quiz', 'ควิซสด') + '</button>' : '') + (host ? '<button type="button" class="linkbtn small" data-act="cl-edit" data-v="' + s.id + '">' + clL('Edit', 'แก้ไข') + '</button>' : '') + '</div></li>'; }).join('') + '</ul>'
     : '<section class="card"><p class="muted" style="margin:0">' + (host ? clL('No question sets yet. Import a spreadsheet or add a set yourself.', 'ยังไม่มีชุดคำถาม นำเข้าจากสเปรดชีตหรือเพิ่มชุดเอง') : clL('No question sets yet. The owner will add some soon.', 'ยังไม่มีชุดคำถาม เจ้าของห้องจะเพิ่มเร็ว ๆ นี้')) + '</p></section>';
-  return '<section class="cl-how small muted">' + clL('Quick-fire: 10 points per right answer. Written answers: reveal the mark scheme and tick what you got, 10 points per mark. Bonus for answers in a row; play on different days to build your streak.', 'ปรนัย: ตอบถูกได้ 10 คะแนน เขียนตอบ: เปิดเฉลยแล้วติ๊กจุดที่ได้ จุดละ 10 คะแนน ได้โบนัสเมื่อทำได้ติดกัน เล่นต่างวันเพื่อสร้างสถิติต่อเนื่อง') + '</section>' +
+  return (games.length ? '<button type="button" class="btn ghost" data-act="cl-prac" data-v="" style="align-self:flex-start">‹ ' + clL('Back to the game', 'กลับไปที่เกม') + '</button>' : '') + '<section class="cl-how small muted">' + clL('Quick-fire: 10 points per right answer. Written answers: reveal the mark scheme and tick what you got, 10 points per mark. Bonus for answers in a row; play on different days to build your streak.', 'ปรนัย: ตอบถูกได้ 10 คะแนน เขียนตอบ: เปิดเฉลยแล้วติ๊กจุดที่ได้ จุดละ 10 คะแนน ได้โบนัสเมื่อทำได้ติดกัน เล่นต่างวันเพื่อสร้างสถิติต่อเนื่อง') + '</section>' +
     (tags.length > 1 ? '<div class="chips">' + [['all', clL('All topics', 'ทุกหัวข้อ')]].concat(tags.map(t => [t, t])).map(t => '<button type="button" class="chip" data-act="cl-tf" data-v="' + esc(t[0]) + '" aria-pressed="' + (tf === t[0]) + '">' + esc(t[1]) + '</button>').join('') + '</div>' : '') +
     (kinds.length > 1 ? '<div class="chips">' + [['all', clL('All types', 'ทุกแบบ')]].concat(['rc', 'qf', 'laq', 'own'].filter(k => kinds.includes(k)).map(k => [k, KN[k]])).map(t => '<button type="button" class="chip" data-act="cl-kf" data-v="' + t[0] + '" aria-pressed="' + (kf === t[0]) + '">' + esc(t[1]) + '</button>').join('') + '</div>' : '') + sets +
     (host ? '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="cl-imp">' + clL('Import from a spreadsheet', 'นำเข้าจากสเปรดชีต') + '</button><button type="button" class="btn ghost" data-act="cl-edit" data-v="new">+ ' + clL('Write a set', 'เขียนชุดคำถาม') + '</button></div>' : '');
+}
+/* ---------- the revision game: a map of levels, 1-3 stars each, 70% unlocks the next ---------- */
+function clLvKey(gid, i){ return 'g_' + gid + '_' + i; }
+function clStars(p){ return p == null ? 0 : p >= 100 ? 3 : p >= 85 ? 2 : p >= 70 ? 1 : 0; }
+function clStarRow(n, big){ return '<span class="cl-stars' + (big ? ' big' : '') + '" aria-label="' + n + ' ' + clL(n === 1 ? 'star' : 'stars', 'ดาว') + '">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>'; }
+function clGameStat(g){ const best = clMyScore().best || {}, L = g.lv || [], st = L.map((l, i) => clStars(best[clLvKey(g.id, i)])); const open = i => i === 0 || st[i - 1] >= 1; return { st, open, done: st.filter(x => x > 0).length, stars: st.reduce((a, b) => a + b, 0), next: L.findIndex((l, i) => open(i) && st[i] === 0) }; }
+function clViewGame(games){
+  const g = games.find(x => x.id === CL.gid) || games[0]; CL.gid = g.id;
+  const L = g.lv || [], G = clGameStat(g), host = clHost(), chs = [...new Set(L.map(l => l.ch))];
+  const XS = [150, 235, 150, 65], H = 118;
+  const sec = ch => { const idx = L.map((l, i) => i).filter(i => L[i].ch === ch); const h = idx.length * H + 30;
+    const pts = idx.map((i, k) => [XS[i % 4], 50 + k * H]);
+    return '<section class="cl-chap"><h2>' + esc(ch ? clL('Topic ', 'หัวข้อ ') + ch : clL('Levels', 'ด่าน')) + '</h2><div class="cl-map" style="height:' + h + 'px">' +
+      '<svg class="cl-path" viewBox="0 0 300 ' + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + pts.map((p, k) => (k ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ') + '"/></svg>' +
+      idx.map((i, k) => { const lock = !G.open(i), cur = i === G.next, n = G.st[i];
+        return '<button type="button" class="cl-node' + (lock ? ' lock' : '') + (cur ? ' cur' : '') + (n ? ' done s' + n : '') + '" style="left:' + (pts[k][0] / 3) + '%;top:' + pts[k][1] + 'px" data-act="cl-lv" data-v="' + i + '" aria-label="' + esc(clL('Level ', 'ด่าน ') + (i + 1) + ': ' + L[i].n + (lock ? clL(', locked', ' ล็อกอยู่') : n ? ', ' + n + clL(' stars', ' ดาว') : '')) + '">' +
+          '<span class="cl-dotn">' + (lock ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : (i + 1)) + '</span>' + (n ? clStarRow(n) : '') + '<span class="cl-lname">' + esc(L[i].n) + '</span></button>'; }).join('') + '</div></section>'; };
+  return '<div class="stack cl-game">' +
+    (games.length > 1 ? '<div class="chips">' + games.map(x => '<button type="button" class="chip" data-act="cl-game" data-v="' + x.id + '" aria-pressed="' + (x.id === g.id) + '">' + esc(x.t) + '</button>').join('') + '</div>' : '') +
+    '<section class="card cl-ghead"><div class="grow"><div class="small muted">' + clL('Revision game', 'เกมทบทวน') + '</div><h2 style="margin:2px 0 6px">' + esc(g.t) + '</h2>' +
+      '<div class="cl-gbar"><i style="width:' + (L.length ? 100 * G.done / L.length : 0) + '%"></i></div><p class="small" style="margin:6px 0 0"><b>' + G.done + '/' + L.length + '</b> ' + clL('levels', 'ด่าน') + ' · <b>' + G.stars + '/' + L.length * 3 + '</b> ★</p></div>' +
+      (G.next >= 0 ? '<button type="button" class="btn primary" data-act="cl-lv" data-v="' + G.next + '">' + (G.done ? clL('Continue: level ', 'เล่นต่อ: ด่าน ') : clL('Start: level ', 'เริ่ม: ด่าน ')) + (G.next + 1) + '</button>' : G.done === L.length ? '<span class="pill good">' + clL('All levels cleared', 'ผ่านครบทุกด่าน') + '</span>' : '') + '</section>' +
+    '<p class="small muted" style="margin:0">' + clL('Score 70% to earn a star and unlock the next level; 85% for two stars, 100% for three. Replay any level to improve.', 'ได้ 70% เพื่อรับดาวและปลดล็อกด่านถัดไป 85% ได้ 2 ดาว 100% ได้ 3 ดาว เล่นซ้ำเพื่อทำคะแนนให้ดีขึ้นได้') + '</p>' +
+    chs.map(sec).join('') +
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="cl-prac" data-v="1">' + clL('Practice sets and live quiz', 'ชุดฝึกและควิซสด') + '</button>' + (host ? '<button type="button" class="linkbtn small cl-danger" data-act="cl-game-del" data-v="' + g.id + '">' + clL('Remove this game', 'ลบเกมนี้') + '</button>' : '') + '</div></div>';
 }
 function clViewEdit(){
   const E = CL.edit, p = clParse(E.txt);
@@ -172,6 +199,7 @@ document.addEventListener('input', e => { if (e.target && e.target.id === 'cl-sq
 /* ---------- solo practice ---------- */
 function clViewSolo(){
   const S = CL.solo, q = S.qs[S.i];
+  if (!q && S.lvi != null) return clViewLvDone(S);
   if (!q){
     const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0;
     return '<div class="stack cl-v"><section class="card stack cl-done">' + (S.party ? '' : (S.party = 1, typeof confetti === 'function' && pct >= 70 ? confetti('var(--primary)') : '')) + '<h1 style="margin:0">' + (pct === 100 ? clL('Perfect!', 'เต็ม!') : pct >= 70 ? clL('Great work', 'เยี่ยมมาก') : clL('Set finished', 'จบชุดแล้ว')) + '</h1>' +
@@ -181,7 +209,7 @@ function clViewSolo(){
       (S.saveErr ? '<p class="small cl-errl" style="margin:0">' + esc(S.saveErr) + '</p>' : '') +
       '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + S.sid + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn" data-act="cl-solo-x">' + clL('Back to class', 'กลับห้องเรียน') + '</button><button type="button" class="btn ghost" data-act="cl-tab" data-v="board">' + clL('Leaderboard', 'อันดับ') + '</button></div></section></div>';
   }
-  const top = '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span></div>' +
+  const top = '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.lvn ? esc(S.lvn) + ' · ' : '') + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span></div>' +
     '<div class="cl-prog"><i style="width:' + (100 * S.i / S.qs.length) + '%"></i></div>' + '<section class="card cl-q"><p class="cl-qt">' + esc(q.q) + '</p>' + (q.r ? '<p class="small muted" style="margin:6px 0 0">' + q.m.length + ' ' + clL(q.m.length === 1 ? 'mark' : 'marks', 'คะแนน') + '</p>' : '') + '</section>';
   if (q.r){
     if (!S.reveal) return top + '<textarea id="cl-rc" class="cl-rc" rows="4" placeholder="' + clL('Type your answer, or answer in your head…', 'พิมพ์คำตอบ หรือคิดในใจ…') + '">' + esc(S.typed || '') + '</textarea><button type="button" class="btn primary cl-big-btn" data-act="cl-rc-show">' + clL('Show the mark scheme', 'ดูเฉลย') + '</button></div>';
@@ -197,6 +225,21 @@ function clViewSolo(){
   return top + '<div class="cl-ans">' + q.o.map((o, j) => { const cls = picked ? (o.k === q.c ? ' ok' : j === S.pick ? ' bad' : ' dim') : '';
       return '<button type="button" class="cl-a' + cls + '" style="--c:' + CL_COL[j] + '" data-act="cl-solo-a" data-v="' + j + '"' + (picked ? ' disabled' : '') + '><span class="cl-shp" aria-hidden="true">' + CL_SHP[j] + '</span><span class="grow">' + esc(o.a) + '</span></button>'; }).join('') + '</div>' +
     (picked ? '<section class="card stack cl-fb ' + (S.right ? 'ok' : 'bad') + '"><b>' + (S.right ? clL('Correct! +', 'ถูก! +') + S.last : clL('Not quite.', 'ยังไม่ถูก')) + '</b>' + (q.e ? '<p style="margin:0">' + esc(q.e) + '</p>' : '') + '<button type="button" class="btn primary" data-act="cl-solo-next" style="align-self:flex-start">' + (S.i + 1 < S.qs.length ? clL('Next', 'ถัดไป') : clL('Finish', 'จบ')) + '</button></section>' : '') + '</div>';
+}
+function clViewLvDone(S){
+  const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0, n = clStars(pct), g = CL.sets.find(x => x.id === S.gid), L = g ? g.lv : [], nx = S.lvi + 1 < L.length ? S.lvi + 1 : -1;
+  const unlocked = nx >= 0 && n >= 1 && S.prev < 1;
+  return '<div class="stack cl-v"><section class="card stack cl-done">' + (S.party ? '' : (S.party = 1, typeof confetti === 'function' && n >= 1 ? confetti('var(--primary)') : '')) +
+    '<div class="small muted">' + clL('Level ', 'ด่าน ') + (S.lvi + 1) + ' · ' + esc(S.lvn || '') + '</div>' + clStarRow(n, true) +
+    '<h1 style="margin:0">' + (n === 3 ? clL('Perfect!', 'สมบูรณ์แบบ!') : n === 2 ? clL('Great work', 'เยี่ยมมาก') : n === 1 ? clL('Level cleared', 'ผ่านด่านแล้ว') : clL('Not quite yet', 'ยังไม่ผ่าน')) + '</h1>' +
+    '<p style="margin:0">' + S.mk + '/' + S.mt + ' ' + clL('marks', 'คะแนนเก็บ') + ' (' + pct + '%) · +' + S.pts + ' ' + clL('points', 'คะแนน') + '</p>' +
+    (n === 0 ? '<p class="small muted" style="margin:0">' + clL('You need 70% to earn a star and unlock the next level.', 'ต้องได้ 70% เพื่อรับดาวและปลดล็อกด่านถัดไป') + '</p>' : n < 3 ? '<p class="small muted" style="margin:0">' + clL(n === 1 ? 'Get 85% for two stars.' : 'Get 100% for three stars.', n === 1 ? 'ได้ 85% เพื่อรับ 2 ดาว' : 'ได้ 100% เพื่อรับ 3 ดาว') + '</p>' : '') +
+    (unlocked ? '<p class="cl-unlock"><b>' + clL('Level ' + (nx + 1) + ' unlocked: ', 'ปลดล็อกด่าน ' + (nx + 1) + ': ') + '</b>' + esc(L[nx].n) + '</p>' : '') +
+    (S.res && S.res.nb.length ? '<p style="margin:0">' + clL('New badge: ', 'เหรียญใหม่: ') + S.res.nb.map(b => '<span class="pill good">' + esc(clL(CL_BADGES[b][0], CL_BADGES[b][1])) + '</span>').join(' ') + '</p>' : '') +
+    (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul></details>' : '') +
+    (S.saveErr ? '<p class="small cl-errl" style="margin:0">' + esc(S.saveErr) + '</p>' : '') +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">' + (nx >= 0 && (n >= 1 || S.prev >= 1) ? '<button type="button" class="btn primary" data-act="cl-lv" data-v="' + nx + '">' + clL('Next level', 'ด่านถัดไป') + '</button>' : '') +
+      '<button type="button" class="btn' + (n < 1 ? ' primary' : '') + '" data-act="cl-lv" data-v="' + S.lvi + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn ghost" data-act="cl-solo-x">' + clL('Back to the map', 'กลับไปที่แผนที่') + '</button></div></section></div>';
 }
 function clPrep(q){ if ((Array.isArray(q.m) && q.m.length > 0)) return { q: q.q, e: q.e, m: q.m, r: 1 }; const o = clShuffle(q.a.map((a, k) => ({ a, k }))); return { q: q.q, e: q.e, c: q.c, o }; }
 /* pre-tick mark points whose key words appear in what the student typed */
@@ -275,6 +318,12 @@ async function clAct(act, v, b){
       case 'cl-back': clStop(); CL.cid = null; CL.cls = null; CL.lv = null; CL.solo = null; CL.idx = null; render(); return true;
       case 'cl-tab': CL.tab = v; CL.solo = null; CL.edit = null; CL.imp = null; render(); return true;
       case 'cl-tf': CL.tf = v; render(); return true;
+      case 'cl-prac': CL.prac = !!v; render(); window.scrollTo({ top: 0 }); return true;
+      case 'cl-game': CL.gid = v; render(); return true;
+      case 'cl-game-del': if (!confirmInline(b, clL('Tap again to remove the game for everyone', 'แตะอีกครั้งเพื่อลบเกมสำหรับทุกคน'))) return true; await F.deleteDoc(clRef('classes', CL.cid, 'sets', v)); CL.gid = null; render(); return true;
+      case 'cl-lv': { const g = CL.sets.find(x => x.id === CL.gid) || CL.sets.find(x => x.k === 'game'); if (!g) return true; const i = +v, G = clGameStat(g);
+        if (!G.open(i)){ toast(clL('Score 70% on level ' + i + ' to unlock this one.', 'ทำให้ได้ 70% ในด่าน ' + i + ' เพื่อปลดล็อกด่านนี้')); return true; }
+        const l = g.lv[i]; CL.solo = { sid: clLvKey(g.id, i), gid: g.id, lvi: i, lvn: l.n, prev: G.st[i], qs: clShuffle(l.qs).slice(0, 10).map(clPrep), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-kf': CL.kf = v; render(); return true;
       case 'cl-bm': CL.bm = v; render(); return true;
       case 'cl-join-x': CL.join = null; render(); return true;
@@ -312,8 +361,10 @@ async function clAct(act, v, b){
       case 'cl-imp-x': CL.imp = null; render(); return true;
       case 'cl-imp-go': { const I = CL.imp; if (!I || !I.plan) return true; I.st = 'saving'; I.n = 0; render();
         const chosen = I.plan.filter((x, i) => I.on[i]);
+        if (I.gOn){ const gid = clCode(16).toLowerCase(); await F.setDoc(clRef('classes', CL.cid, 'sets', gid), { t: I.gt, k: 'game', lv: I.game.lv, by: clName(), at: Date.now() }); CL.gid = gid; CL.prac = false; }
         for (const st of chosen){ const id = clCode(16).toLowerCase(); await F.setDoc(clRef('classes', CL.cid, 'sets', id), { t: st.t, g: st.g, k: st.k, qs: st.qs, by: clName(), at: Date.now() + (I.n++) }); render(); }
-        CL.imp = null; toast(clL(chosen.length + ' sets added.', 'เพิ่ม ' + chosen.length + ' ชุดแล้ว')); render(); return true; }
+        CL.imp = null; toast(I.gOn ? clL('Revision game added' + (chosen.length ? ' with ' + chosen.length + ' practice sets.' : '.'), 'เพิ่มเกมทบทวนแล้ว' + (chosen.length ? ' และชุดฝึก ' + chosen.length + ' ชุด' : '')) : clL(chosen.length + ' sets added.', 'เพิ่ม ' + chosen.length + ' ชุดแล้ว')); render(); return true; }
+      case 'cl-imp-g': CL.imp.gOn = !CL.imp.gOn; render(); return true;
       case 'cl-imp-t': { const I = CL.imp, i = +v; I.on[i] = !I.on[i]; render(); return true; }
       case 'cl-live-start': { const s = CL.sets.find(x => x.id === v); if (!s || !clMcq(s).length) return true; const rid = clCode(10).toLowerCase(); CL.lv = { rid, shown: Date.now() };
         await F.setDoc(clRef('classes', CL.cid, 'live', 'now'), { sid: s.id, title: s.t, rid, st: 'lobby', qi: -1, host: me, at: Date.now() }); clTick(); render(); return true; }
@@ -430,7 +481,7 @@ function clPlan(items){
   // long-answer questions: one set per chapter
   const lq = all.filter(T => T.laq); [...new Set(lq.map(T => T.ch))].forEach(c => { const ch = clChunks(lq.filter(T => T.ch === c).flatMap(T => T.items), 30); ch.forEach((qs, i) => sets.push({ t: clL('Long answers · ', 'คำถามยาว · ') + chName(c) + (ch.length > 1 ? ' (' + (i + 1) + ')' : ''), g: chName(c), k: 'laq', qs })); });
   // quick-fire multiple choice from short answers
-  const short = all.filter(T => !T.laq).flatMap(T => T.items.filter(x => x.m.length <= 2 && x.m.join('; ').length <= 120).map(x => ({ ...x, ans: x.m.join('; '), tk: T.key, ch: T.ch })));
+  const short = all.filter(T => !T.laq).flatMap(T => T.items.filter(x => x.m.length <= 2 && x.m.join('; ').length <= 120).map(x => ({ ...x, src: x, ans: x.m.join('; '), tk: T.key, ch: T.ch })));
   const sim = (a, b) => { const A = new Set(clWords(a)), B = clWords(b); if (!A.size || !B.length) return 0; return B.filter(w => A.has(w)).length / Math.max(A.size, B.length); };
   [...new Set(short.map(x => x.ch))].forEach(c => {
     const pool = short.filter(x => x.ch === c), qs = [], used = new Map();
@@ -441,19 +492,29 @@ function clPlan(items){
       const ds = []; for (const y of near.concat(far)){ if (ds.length >= 3) break; if (!ds.some(d => d.toLowerCase() === y.ans.toLowerCase() || sim(d, y.ans) >= 0.5)) ds.push(y.ans); }
       if (ds.length < 3) return; ds.forEach(d => used.set(d, (used.get(d) || 0) + 1));
       const c0 = Math.floor(Math.random() * 4), a = ds.slice(); a.splice(c0, 0, x.ans);
-      qs.push({ q: x.q, a: a.map(s => s.slice(0, 240)), c: c0, e: '' });
+      const mq = { q: x.q, a: a.map(s => s.slice(0, 240)), c: c0, e: '' }; qs.push(mq); x.src.mcq = mq;
     });
     const ch = clChunks(qs, 25); ch.forEach((part, i) => sets.push({ t: clL('Quick-fire · ', 'ปรนัย · ') + chName(c) + (ch.length > 1 ? ' (' + (i + 1) + ')' : ''), g: chName(c), k: 'qf', qs: part }));
   });
-  return { sets, nq: items.length, nt: all.length };
+  // the revision game: one level per topic (long answers join their topic), small topics merged with a neighbour
+  const lv = [];
+  all.filter(T => !T.laq).forEach(T => lv.push({ key: T.key, n: (T.num ? T.num + ' ' : '') + T.name, ch: T.ch, items: T.items.slice() }));
+  all.filter(T => T.laq).forEach(T => { const home = lv.find(L => L.key === T.key) || lv.find(L => L.key.split('|')[0] === T.num && T.num); if (home) home.items.push(...T.items); else lv.push({ key: T.key, n: (T.num ? T.num + ' ' : '') + T.name, ch: T.ch, items: T.items.slice() }); });
+  lv.sort((a, b) => clNumCmp(a.key.split('|')[0], b.key.split('|')[0]));
+  for (let i = 0; i < lv.length; i++){ const L = lv[i]; if (L.items.length >= 4) continue; const nb = (lv[i - 1] && lv[i - 1].ch === L.ch) ? lv[i - 1] : (lv[i + 1] && lv[i + 1].ch === L.ch) ? lv[i + 1] : null; if (!nb) continue;
+    nb.items.push(...L.items); const a = nb.n.split(' '), b = L.n.split(' '); nb.n = a[0] === b[0] ? nb.n + ' & ' + b.slice(1).join(' ') : nb === lv[i - 1] ? nb.n + ' · ' + L.n : L.n + ' · ' + nb.n; lv.splice(i, 1); i--; }
+  const game = { k: 'game', lv: lv.map(L => ({ n: L.n.slice(0, 70), ch: L.ch, qs: L.items.map(x => x.mcq ? { q: x.mcq.q, a: x.mcq.a, c: x.mcq.c } : { q: x.q, m: x.m }) })) };
+  return { sets, game, nq: items.length, nt: all.length };
 }
 function clViewImport(){
   const I = CL.imp;
   if (I.st === 'saving') return '<section class="card stack"><h2 style="margin:0">' + clL('Adding sets…', 'กำลังเพิ่มชุด…') + '</h2><p class="muted" style="margin:0">' + I.n + ' / ' + I.plan.filter((x, i) => I.on[i]).length + '</p></section>';
   if (I.st === 'plan'){
-    const on = I.on.filter(Boolean).length;
+    const on = I.on.filter(Boolean).length + (I.gOn ? 1 : 0);
     return '<section class="card stack"><div class="card-h"><h2>' + clL('Ready to add', 'พร้อมเพิ่ม') + '</h2><span class="small muted">' + esc(I.file) + '</span></div>' +
-      '<p style="margin:0">' + clL(I.nq + ' questions in ' + I.nt + ' topics became ' + I.plan.length + ' sets. Untick any you don’t want.', I.nq + ' คำถามใน ' + I.nt + ' หัวข้อ กลายเป็น ' + I.plan.length + ' ชุด เอาเครื่องหมายออกถ้าไม่ต้องการ') + '</p>' +
+      '<p style="margin:0">' + clL(I.nq + ' questions in ' + I.nt + ' topics.', I.nq + ' คำถามใน ' + I.nt + ' หัวข้อ') + '</p>' +
+      '<button type="button" class="cl-mkb cl-gopt' + (I.gOn ? ' on' : '') + '" data-act="cl-imp-g" aria-pressed="' + I.gOn + '"><span class="cl-box" aria-hidden="true">' + (I.gOn ? '✓' : '') + '</span><span class="grow"><b>' + clL('Revision game: ', 'เกมทบทวน: ') + esc(I.gt) + '</b><span class="small muted"> · ' + I.game.lv.length + ' ' + clL('levels with stars and unlocks', 'ด่าน มีดาวและปลดล็อก') + '</span></span></button>' +
+      '<h3 style="margin:6px 0 0">' + clL('Practice sets (optional)', 'ชุดฝึก (ไม่บังคับ)') + '</h3><p class="small muted" style="margin:0">' + clL('Quick-fire sets are ticked so you can run live quizzes; the game already covers the written answers.', 'เลือกชุดปรนัยไว้เพื่อใช้ควิซสด เกมครอบคลุมคำถามเขียนตอบแล้ว') + '</p>' +
       '<ul class="cl-impl">' + I.plan.map((st, i) => '<li><button type="button" class="cl-mkb' + (I.on[i] ? ' on' : '') + '" data-act="cl-imp-t" data-v="' + i + '" aria-pressed="' + !!I.on[i] + '"><span class="cl-box" aria-hidden="true">' + (I.on[i] ? '✓' : '') + '</span><span class="grow"><b>' + esc(st.t) + '</b><span class="small muted"> · ' + st.qs.length + ' ' + (st.k === 'qf' ? clL('quick-fire', 'ปรนัย') : st.k === 'laq' ? clL('long answers', 'คำถามยาว') : clL('written answers', 'เขียนตอบ')) + '</span></span></button></li>').join('') + '</ul>' +
       '<p class="small muted" style="margin:0">' + clL('Quick-fire wrong options are other answers from the same topic. Check a couple before a live quiz; you can edit any set afterwards.', 'ตัวเลือกผิดของปรนัยมาจากคำตอบอื่นในหัวข้อเดียวกัน ตรวจสักสองสามข้อก่อนเล่นควิซสด แก้ไขชุดได้ภายหลัง') + '</p>' +
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="cl-imp-go"' + (on ? '' : ' disabled') + '>' + clL('Add ' + on + ' sets to this class', 'เพิ่ม ' + on + ' ชุดในห้องนี้') + '</button><button type="button" class="btn" data-act="cl-imp-x">' + clL('Cancel', 'ยกเลิก') + '</button></div></section>';
@@ -474,7 +535,8 @@ document.addEventListener('change', async e => {
     const items = clRows(rows);
     if (!items.length) throw new Error(clL('No questions found. The sheet needs Question and Answer columns.', 'ไม่พบคำถาม ชีตต้องมีคอลัมน์คำถามและคำตอบ'));
     const P = clPlan(items);
-    CL.imp = { st: 'plan', file: file.name, plan: P.sets, on: P.sets.map(() => true), nq: P.nq, nt: P.nt };
+    const gt = file.name.replace(/^[0-9a-f]{6,}[-_]/i, '').replace(/\.(xlsx|csv|tsv|txt)$/i, '').replace(/[_]+/g, ' ').replace(/\s*v\.?\s*\d+(\.\d+)*\s*$/i, '').trim().slice(0, 60) || clL('Revision game', 'เกมทบทวน');
+    CL.imp = { st: 'plan', file: file.name, gt, game: P.game, gOn: true, plan: P.sets, on: P.sets.map(st => st.k === 'qf'), nq: P.nq, nt: P.nt };
   } catch(err){ CL.imp.err = err && err.message && !/zip|sheet/.test(err.message) ? err.message : clL('Couldn’t read that file. Save it as .xlsx or .csv and try again.', 'อ่านไฟล์ไม่ได้ บันทึกเป็น .xlsx หรือ .csv แล้วลองใหม่'); }
   render();
 });
