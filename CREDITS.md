@@ -13,6 +13,7 @@ It has no ads and is not affiliated with or endorsed by Pearson or Physics & Mat
 | Exam tips, phrase cards, practical notes, topic lists | `tips.js`, `keyphrases.js`, `practicals.js`, `index.html` | Written for this site in our own words. |
 | Formula display | `katex/` | [KaTeX](https://katex.org/) and mhchem, MIT licence (`katex/LICENSE.txt`). |
 | Thai font | `fonts/` | Sarabun, SIL Open Font License 1.1 (`fonts/OFL-Sarabun.txt`). |
+| English body font | `fonts/` | Atkinson Hyperlegible Next by the Braille Institute, SIL Open Font License 1.1 (`fonts/OFL-AtkinsonHyperlegibleNext.txt`). |
 
 **Study room views:** the scenes and their animation are drawn by this site. The animation follows the method of the [rossark-motion-skill](https://github.com/rossark0/rossark-motion-skill) by rossark0 (MIT licence); see `MOTION.md`. The room sounds are generated live in the browser; no recordings are used.
 
