@@ -165,6 +165,8 @@ function clStars(p){ return p == null ? 0 : p >= 100 ? 3 : p >= 85 ? 2 : p >= 70
 function clStarRow(n, big){ return '<span class="cl-stars' + (big ? ' big' : '') + '" aria-label="' + n + ' ' + clL(n === 1 ? 'star' : 'stars', 'ดาว') + '">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>'; }
 function clGameStat(g){ const best = clMyScore().best || {}, L = g.lv || [], st = L.map((l, i) => clStars(best[clLvKey(g.id, i)])); const open = i => i === 0 || st[i - 1] >= 1; return { st, open, done: st.filter(x => x > 0).length, stars: st.reduce((a, b) => a + b, 0), next: L.findIndex((l, i) => open(i) && st[i] === 0) }; }
 function clViewGame(games){
+  const un = t => { const m = /unit\s*(\d+)/i.exec(t || ''); return m ? +m[1] : 999; };
+  games = games.slice().sort((a, b) => (un(a.t) - un(b.t)) || String(a.t).localeCompare(String(b.t), undefined, { numeric: true }));
   const g = games.find(x => x.id === CL.gid) || games[0]; CL.gid = g.id;
   const L = g.lv || [], G = clGameStat(g), host = clHost(), chs = [...new Set(L.map(l => l.ch))];
   const XS = [150, 235, 150, 65], H = 118;
@@ -457,9 +459,11 @@ function clRows(rows){
 }
 function clTopic(t){
   let s = String(t || '').replace(/\s+/g, ' ').trim(); const laq = /^LAQ\b\s*:?\s*/i.test(s); s = s.replace(/^LAQ\b\s*:?\s*/i, '');
-  const m = /^(\d+(?:\.\d+)?)(?:\s*\/\s*\d+(?:\.\d+)?)*\s*:?\s*(.*)$/.exec(s), num = m ? m[1] : '', name = ((m ? m[2] : s) || s || 'Questions').replace(/^the\s+/i, '');
+  let m = /^(\d+(?:\.\d+)?)\.?(?:\s*[\/\-–]\s*\d+(?:\.\d+)?)*\s*:?\s*(.*)$/.exec(s), code = '';
+  if (!m){ const c = /^([A-Za-z]{1,4})\s?(\d{1,3})\b\s*:?\s*(.*)$/.exec(s); if (c){ code = c[1].toUpperCase() + c[2]; m = [s, '', c[3]]; } }
+  const num = m ? m[1] : '', name = ((m ? m[2] : s) || s || 'Questions').replace(/^the\s+/i, '');
   const nm = name.replace(/\b\w/, c => c.toUpperCase());
-  return { laq, num, name: nm, key: num + '|' + nm.toLowerCase().replace(/\bthe\b/g, '').replace(/\s+/g, ' ').trim(), ch: num ? num.split('.')[0] : '' };
+  return { laq, num, code, name: code ? code + ' ' + nm : nm, key: (num || code) + '|' + nm.toLowerCase().replace(/\bthe\b/g, '').replace(/\s+/g, ' ').trim(), ch: num ? num.split('.')[0] : '' };
 }
 function clClean(t){ return String(t || '').replace(/\r/g, '').replace(/[ \t\u00a0]+/g, ' ').trim(); }
 function clPoints(a){
@@ -472,7 +476,7 @@ function clNumCmp(a, b){ const pa = (a || '99').split('.').map(Number), pb = (b 
 function clPlan(items){
   const topics = new Map();
   items.forEach(it => { const T = clTopic(it.t); const k = (T.laq ? 'L' : 'S') + T.key; if (!topics.has(k)) topics.set(k, { ...T, items: [] }); topics.get(k).items.push({ q: clClean(it.q).slice(0, 600), m: clPoints(it.a) }); });
-  const all = [...topics.values()].sort((a, b) => clNumCmp(a.num, b.num) || a.name.localeCompare(b.name));
+  const all = [...topics.values()].sort((a, b) => clNumCmp(a.num, b.num) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   const sets = [], chName = c => c ? clL('Topic ', 'หัวข้อ ') + c : clL('Other', 'อื่น ๆ');
   // written-answer sets: one topic each, small neighbouring topics joined, at most 30 questions
   let cur = null; const flush = () => { if (cur && cur.qs.length){ sets.push({ t: cur.names.join(' · ').slice(0, 78), g: chName(cur.ch), k: 'rc', qs: cur.qs.map(x => ({ q: x.q, m: x.m })) }); } cur = null; };
@@ -499,10 +503,12 @@ function clPlan(items){
   // the revision game: one level per topic (long answers join their topic), small topics merged with a neighbour
   const lv = [];
   all.filter(T => !T.laq).forEach(T => lv.push({ key: T.key, n: (T.num ? T.num + ' ' : '') + T.name, ch: T.ch, items: T.items.slice() }));
-  all.filter(T => T.laq).forEach(T => { const home = lv.find(L => L.key === T.key) || lv.find(L => L.key.split('|')[0] === T.num && T.num); if (home) home.items.push(...T.items); else lv.push({ key: T.key, n: (T.num ? T.num + ' ' : '') + T.name, ch: T.ch, items: T.items.slice() }); });
-  lv.sort((a, b) => clNumCmp(a.key.split('|')[0], b.key.split('|')[0]));
+  all.filter(T => T.laq).forEach(T => { const nm = T.key.split('|')[1]; const home = lv.find(L => L.key === T.key) || lv.find(L => L.key.split('|')[1] === nm) || lv.find(L => L.key.split('|')[0] === T.num && T.num); if (home) home.items.push(...T.items); else lv.push({ key: T.key, n: (T.num ? T.num + ' ' : '') + T.name, ch: T.ch, items: T.items.slice() }); });
+  lv.sort((a, b) => { const x = a.key.split('|')[0], y = b.key.split('|')[0]; return /^\d/.test(x) && /^\d/.test(y) ? clNumCmp(x, y) : x.localeCompare(y, undefined, { numeric: true }); });
   for (let i = 0; i < lv.length; i++){ const L = lv[i]; if (L.items.length >= 4) continue; const nb = (lv[i - 1] && lv[i - 1].ch === L.ch) ? lv[i - 1] : (lv[i + 1] && lv[i + 1].ch === L.ch) ? lv[i + 1] : null; if (!nb) continue;
     nb.items.push(...L.items); const a = nb.n.split(' '), b = L.n.split(' '); nb.n = a[0] === b[0] ? nb.n + ' & ' + b.slice(1).join(' ') : nb === lv[i - 1] ? nb.n + ' · ' + L.n : L.n + ' · ' + nb.n; lv.splice(i, 1); i--; }
+  for (let i = 0; i < lv.length; i++){ const L = lv[i]; if (L.items.length <= 20) continue; const k = Math.ceil(L.items.length / 15), parts = Array.from({ length: k }, () => []);
+    L.items.forEach((x, j) => parts[j % k].push(x)); lv.splice(i, 1, ...parts.map((items, j) => ({ ...L, n: L.n + ' (' + (j + 1) + '/' + k + ')', items }))); i += k - 1; }
   const game = { k: 'game', lv: lv.map(L => ({ n: L.n.slice(0, 70), ch: L.ch, qs: L.items.map(x => x.mcq ? { q: x.mcq.q, a: x.mcq.a, c: x.mcq.c } : { q: x.q, m: x.m }) })) };
   return { sets, game, nq: items.length, nt: all.length };
 }
