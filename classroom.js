@@ -5,7 +5,7 @@
    rules (firestore-classes.rules) let only members read it and only the owner and helpers change content.
    Loaded on demand when the Class tab opens. */
 const CL = { idx: null, list: [], cid: null, cls: null, sets: [], scores: [], live: null, ans: [], un: [], tab: 'play', err: '', busy: false, join: null, solo: null, edit: null, lv: null };
-const CL_TABS = [['play', 'Play', 'เล่น'], ['board', 'Leaderboard', 'อันดับ'], ['people', 'People', 'สมาชิก']];
+const CL_TABS = [['play', 'Play', 'เล่น'], ['board', 'Leaderboard', 'อันดับ'], ['prog', 'Stars', 'ดาว'], ['people', 'People', 'สมาชิก']];
 const CL_COL = ['#d9604a', '#1f8a70', '#5b4bb7', '#c58a12'];
 const CL_SHP = ['▲', '◆', '●', '■'];
 const CL_BADGES = { first: ['First set played', 'เล่นชุดแรก'], perfect: ['Perfect score', 'ได้คะแนนเต็ม'], streak3: ['3-day streak', 'ต่อเนื่อง 3 วัน'], streak7: ['7-day streak', 'ต่อเนื่อง 7 วัน'], live1: ['Won a live quiz', 'ชนะควิซสด'], pts500: ['500 points', '500 คะแนน'], pts2000: ['2,000 points', '2,000 คะแนน'] };
@@ -32,6 +32,7 @@ async function clLoadIdx(){
       try { const d = await F.getDoc(clRef('classes', cid)); if (d.exists() && d.data().m && d.data().m[me]){ out.push({ cid, ...d.data(), st: 'in' }); if (e.st !== 'in'){ e.st = 'in'; F.setDoc(clRef('cidx', me), { c: { [cid]: { n: d.data().n, st: 'in' } } }, { merge: true }); } } else out.push({ cid, n: e.n, st: e.st === 'in' ? 'gone' : 'wait' }); }
       catch(err){ out.push({ cid, n: e.n, st: e.st === 'in' ? 'gone' : 'wait' }); }
     }));
+    try { const ins = out.filter(x => x.st === 'in').map(x => x.cid); if (JSON.stringify(ins) !== JSON.stringify(state.clIn || [])){ state.clIn = ins; commitQuiet(); } } catch(e){}
     CL.list = out.sort((a, b) => (a.st === 'in' ? 0 : 1) - (b.st === 'in' ? 0 : 1) || String(a.n).localeCompare(String(b.n)));
   } catch(e){ CL.err = clErr(e); CL.idx = {}; }
   if (route() === 'class') render();
@@ -69,7 +70,7 @@ async function clAddPoints(add, extra){
   const pts = (cur.pts || 0) + add, wkp = Object.assign({}, cur.wk || {}); wkp[wk] = (wkp[wk] || 0) + add;
   Object.keys(wkp).sort().slice(0, -8).forEach(k => delete wkp[k]);
   const b = new Set(cur.b || []); if (st >= 3) b.add('streak3'); if (st >= 7) b.add('streak7'); if (pts >= 500) b.add('pts500'); if (pts >= 2000) b.add('pts2000'); (extra && extra.b || []).forEach(x => b.add(x));
-  const best = Object.assign({}, cur.best || {}); if (extra && extra.sid != null) best[extra.sid] = Math.max(best[extra.sid] || 0, extra.pct || 0);
+  const best = Object.assign({}, cur.best || {}); if (extra && extra.sid != null) best[extra.sid] = Math.max(best[extra.sid] || 0, extra.pct || 0); if (extra && extra.set) Object.assign(best, extra.set);
   const nb = [...b].filter(x => !(cur.b || []).includes(x));
   await F.setDoc(clRef('classes', CL.cid, 'scores', me), { n: clName(), pts, wk: wkp, st, last: t, b: [...b], best });
   return { st, nb };
@@ -109,6 +110,8 @@ function viewClass(){
   if (!(typeof ACCT !== 'undefined' && ACCT)) return '<div class="stack">' + H(clL('Classroom', 'ห้องเรียน')) + '<div class="card stack"><p style="margin:0">' + clL('Classrooms work on the main IAL Revise site, where you sign in.', 'ห้องเรียนใช้งานได้บนเว็บไซต์หลักของ IAL Revise ที่มีการลงชื่อเข้าใช้') + '</p><div class="row"><a class="btn primary" href="https://ungkoon145.github.io/ial-study-hub/#class" target="_blank" rel="noopener">' + clL('Open the main site', 'เปิดเว็บไซต์หลัก') + '</a></div></div></div>';
   if (!FB.user) return '<div class="stack">' + H(clL('Classroom', 'ห้องเรียน'), clL('Private classes for your study group or a teacher’s class: play quizzes together, keep a streak, top the weekly leaderboard.', 'ห้องเรียนส่วนตัวสำหรับกลุ่มติวหรือชั้นเรียนของครู เล่นควิซด้วยกัน รักษาสถิติต่อเนื่อง และขึ้นอันดับประจำสัปดาห์')) +
     '<div class="card stack"><p style="margin:0">' + clL('Classrooms need an account so the owner can let you in.', 'ห้องเรียนต้องใช้บัญชีเพื่อให้เจ้าของห้องอนุญาตให้คุณเข้า') + '</p><div class="row" style="gap:8px;flex-wrap:wrap">' + (typeof gButton === 'function' ? gButton(clL('Sign in with Google', 'ลงชื่อเข้าใช้ด้วย Google')) : '') + '<button class="btn ghost" data-act="fb-gate">' + clL('Other ways to sign in', 'วิธีอื่นในการลงชื่อเข้าใช้') + '</button></div></div></div>';
+  if (window.CL_GO){ const J = window.CL_GO; window.CL_GO = null; if (J.cid){ if (CL.cid !== J.cid){ clStop(); clOpen(J.cid); } CL.tab = 'play'; CL.pre = null; CL.solo = null; CL.prac = false; CL.mng = null; if (J.gid) CL.gid = J.gid; setTimeout(() => window.scrollTo({ top: 0 }), 0); } }
+  if (CL.idx != null && !CL.wat) setTimeout(clWatch, 0);
   if (CL.cid) return clViewClass();
   if (CL.idx == null){ clLoadIdx(); return '<div class="stack">' + H(clL('Classroom', 'ห้องเรียน')) + '<div class="card"><p class="muted" style="margin:0">' + clL('Loading your classes…', 'กำลังโหลดห้องเรียน…') + '</p></div></div>'; }
   return clViewList();
@@ -131,14 +134,15 @@ function clViewClass(){
   const c = CL.cls;
   if (!c) return '<div class="stack cl-v"><button type="button" class="linkbtn" data-act="cl-back">‹ ' + clL('All classes', 'ห้องเรียนทั้งหมด') + '</button><div class="card"><p class="muted" style="margin:0">' + esc(CL.err || clL('Opening class…', 'กำลังเปิดห้องเรียน…')) + '</p></div></div>';
   if (CL.solo) return clViewSolo();
+  if (CL.pre) return clViewPre();
   if (CL.live && CL.live.st !== 'off' && (CL.lv || clHost())) return clViewLive();
   const host = clHost(), pend = Object.keys(c.pend || {}), mem = Object.keys(c.m || {}).length, me = clMyScore();
   const liveBan = CL.live && CL.live.st && CL.live.st !== 'off' && CL.live.st !== 'end' ? '<button type="button" class="cl-liveban" data-act="cl-live-join"><span class="cl-dot"></span><span class="grow"><b>' + clL('Live quiz now', 'ควิซสดกำลังเล่น') + '</b><span class="small">' + esc(CL.live.title || '') + '</span></span><span class="btn sm primary">' + clL('Join', 'เข้าร่วม') + '</span></button>' : '';
-  const body = CL.tab === 'board' ? clViewBoard() : CL.tab === 'people' ? clViewPeople() : clViewPlay();
+  if (CL.tab === 'prog' && !host) CL.tab = 'play'; const body = CL.tab === 'board' ? clViewBoard() : CL.tab === 'people' ? clViewPeople() : CL.tab === 'prog' ? clViewProg() : clViewPlay();
   return '<div class="stack cl-v"><button type="button" class="linkbtn small" data-act="cl-back" style="align-self:flex-start">‹ ' + clL('All classes', 'ห้องเรียนทั้งหมด') + '</button>' +
     '<header class="cl-head"><div class="grow"><h1>' + esc(c.n) + '</h1><p class="small muted" style="margin:2px 0 0">' + mem + ' ' + clL(mem === 1 ? 'member' : 'members', 'สมาชิก') + ' · ' + clL('owner ', 'เจ้าของ ') + esc(c.on || '') + '</p></div>' +
       '<div class="cl-me"><div><b>' + (me.pts || 0).toLocaleString() + '</b><span>' + clL('points', 'คะแนน') + '</span></div><div><b>' + (me.last === todayStr() || me.last === clYest() ? me.st || 0 : 0) + '🔥</b><span>' + clL('day streak', 'วันต่อเนื่อง') + '</span></div></div></header>' +
-    liveBan + '<nav class="uni-tabs" aria-label="' + clL('Class sections', 'ส่วนของห้องเรียน') + '">' + CL_TABS.map(t => '<a href="#class" data-act="cl-tab" data-v="' + t[0] + '"' + (CL.tab === t[0] ? ' aria-current="page"' : '') + '>' + esc(clL(t[1], t[2])) + (t[0] === 'people' && host && pend.length ? ' <span class="cl-badge">' + pend.length + '</span>' : '') + '</a>').join('') + '</nav>' + body + '</div>';
+    liveBan + '<nav class="uni-tabs" aria-label="' + clL('Class sections', 'ส่วนของห้องเรียน') + '">' + CL_TABS.filter(t => t[0] !== 'prog' || host).map(t => '<a href="#class" data-act="cl-tab" data-v="' + t[0] + '"' + (CL.tab === t[0] ? ' aria-current="page"' : '') + '>' + esc(clL(t[1], t[2])) + (t[0] === 'people' && host && pend.length ? ' <span class="cl-badge">' + pend.length + '</span>' : '') + '</a>').join('') + '</nav>' + body + '</div>';
 }
 function clYest(){ const d = new Date(todayStr() + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); }
 function clViewPlay(){
@@ -164,7 +168,94 @@ function clViewPlay(){
 function clLvKey(gid, i){ return 'g_' + gid + '_' + i; }
 function clStars(p){ return p == null ? 0 : p >= 100 ? 3 : p >= 85 ? 2 : p >= 70 ? 1 : 0; }
 function clStarRow(n, big){ return '<span class="cl-stars' + (big ? ' big' : '') + '" aria-label="' + n + ' ' + clL(n === 1 ? 'star' : 'stars', 'ดาว') + '">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>'; }
-function clGameStat(g){ const best = clMyScore().best || {}, L = g.lv || [], st = L.map((l, i) => clStars(best[clLvKey(g.id, i)])); const open = i => i === 0 || st[i - 1] >= 1; return { st, open, done: st.filter(x => x > 0).length, stars: st.reduce((a, b) => a + b, 0), next: L.findIndex((l, i) => open(i) && st[i] === 0) }; }
+function clGameStat(g){ const best = clMyScore().best || {}, L = g.lv || [], st = L.map((l, i) => clStars(best[clLvKey(g.id, i)])); const open = i => i === 0 || st[i - 1] >= 1; return { st, open, done: st.filter(x => x > 0).length, stars: st.reduce((a, b) => a + b, 0), next: L.findIndex((l, i) => open(i) && st[i] === 0), due: L.map((l, i) => st[i] >= 1 && best[clRk(g.id, i)] != null && clDay() >= best[clRk(g.id, i)]), get dueN(){ return this.due.filter(Boolean).length; } }; }
+/* ---------- question order inside a level: quick ones first ----------
+   score 1 = multiple choice or recall (Name/State/Define…), 2 = Describe/Outline or 1–2 marks, 3 = Explain/Compare or 3–4 marks, 4 = Evaluate/Discuss or 5+ marks.
+   A Difficulty column in the spreadsheet wins. Ties keep the shorter question first, then the file's order. */
+const CL_CMD = [[/^(name|state|give|identify|define|list|label|what\s+(is|are|was|were|does|do)|which|who|when|where|true or false)\b/i, 1], [/^(describe|outline|calculate|suggest|determine|draw|complete|sketch|how\s+(many|much|does|do))\b/i, 2], [/^(explain|compare|deduce|justify|predict|show that|contrast|interpret|why)\b/i, 3], [/^(evaluate|discuss|analy[sz]e|assess|explain fully|critically)\b/i, 4]];
+function clDiff(q){
+  if (q.d) return q.d;
+  if (Array.isArray(q.a) && q.a.length >= 2) return 1;
+  const m = (q.m || []).length || 1, mk = m <= 2 ? 2 : m <= 4 ? 3 : 4, t = String(q.q || '').replace(/^\s*(\(?[a-z0-9]{1,3}[.)]\s+)+/i, '').trim(), c = CL_CMD.find(r => r[0].test(t));
+  let s = c ? Math.max(c[1], m >= 3 ? mk : 1) : mk; if (m === 1 && String(q.m[0] || '').length > 120) s++; return Math.min(4, s);
+}
+function clRank(qs){
+  const r = qs.map((q, i) => ({ q, i, d: clDiff(q), n: String(q.q || '').length })).sort((a, b) => (a.d - b.d) || (a.n - b.n) || (a.i - b.i)).map(x => x.q);
+  const isM = q => Array.isArray(q.a) && q.a.length >= 2, mc = r.filter(isM);
+  if (mc.length >= 2 && mc.length < r.length){ const last = mc[mc.length - 1]; r.splice(r.indexOf(last), 1); r.push(last); }
+  return r;
+}
+function clDiffParse(v){ const s = String(v || '').trim().toLowerCase(); if (!s) return 0; if (/^e|easy|low/.test(s)) return 1; if (/^m|med/.test(s)) return 2; if (/^h|hard|high/.test(s)) return 4; const n = parseFloat(s); return n >= 1 && n <= 3 ? [0, 1, 2, 4][Math.round(n)] : n > 3 && n <= 5 ? Math.min(4, Math.round(n * .8)) : 0; }
+function clMins(qs){ const s = qs.reduce((a, q) => a + (Array.isArray(q.a) && q.a.length >= 2 ? 20 : 30 + 25 * ((q.m || []).length || 1)), 0); return Math.max(1, Math.round(s / 60)); }
+
+/* ---------- refresh (growing gaps) and private mistakes ---------- */
+const CL_GAPS = [3, 7, 14, 30];
+function clDay(){ return Math.floor(Date.parse(todayStr() + 'T00:00:00Z') / 864e5); }
+function clRk(gid, i){ return 'r_' + gid + '_' + i; }
+function clVk(gid, i){ return 'v_' + gid + '_' + i; }
+function clKey(t){ let h = 5381; t = String(t || ''); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return 'k' + (h >>> 0).toString(36); }
+function clMissAll(gid){ const M = state.clMiss = state.clMiss || {}; return M[gid] || (M[gid] = {}); }
+function clMissMark(gid, lvi, q, right){
+  if (!gid || lvi == null || !q) return; const M = clMissAll(gid), k = clKey(q.q);
+  if (right){ if (M[k]){ M[k].ok = (M[k].ok || 0) + 1; if (M[k].ok >= 2) delete M[k]; } }
+  else { M[k] = { lv: lvi, ok: 0, t: Date.now() }; const ks = Object.keys(M); if (ks.length > 300) ks.sort((a, b) => M[a].t - M[b].t).slice(0, ks.length - 300).forEach(x => delete M[x]); }
+}
+function clMissFor(g, ch){ const M = clMissAll(g.id), L = g.lv || []; return Object.keys(M).filter(k => L[M[k].lv] && (ch == null || L[M[k].lv].ch === ch) && (L[M[k].lv].qs || []).some(q => clKey(q.q) === k)); }
+/* remember the next step so the Today tab can show it without loading the class */
+function clSaveToday(g, G){
+  try {
+    const best = clMyScore().best || {}, L = g.lv || [], dues = L.map((l, i) => G.st[i] >= 1 ? best[clRk(g.id, i)] : null).filter(x => x != null);
+    const T = { cid: CL.cid, cn: CL.cls && CL.cls.n || '', gid: g.id, gt: g.t, dues, miss: clMissFor(g).length, next: G.next, nn: G.next >= 0 ? L[G.next].n : '', nm: G.next >= 0 ? clMins(L[G.next].qs.slice(0, 10)) : 0 };
+    const o = state.clToday || {}; if (JSON.stringify([o.cid, o.gid, o.gt, o.dues, o.miss, o.next, o.nn, o.cn]) !== JSON.stringify([T.cid, T.gid, T.gt, T.dues, T.miss, T.next, T.nn, T.cn])){ state.clToday = T; commitQuiet(); }
+  } catch(e){}
+}
+
+/* ---------- level start card ---------- */
+function clViewPre(){
+  const P = CL.pre, g = CL.sets.find(x => x.id === P.gid); if (!g){ CL.pre = null; return clViewPlay(); }
+  const l = g.lv[P.i], G = clGameStat(g), qs = l.qs || [], n = Math.min(10, qs.length), mc = qs.filter(q => Array.isArray(q.a) && q.a.length >= 2).length, mcN = Math.round(mc * n / Math.max(1, qs.length)), wr = n - mcN, st = G.st[P.i], due = G.due[P.i];
+  return '<div class="stack cl-v"><button type="button" class="linkbtn small" data-act="cl-pre-x" style="align-self:flex-start">‹ ' + clL('Back to the tower', 'กลับไปที่หอคอย') + '</button>' +
+    '<section class="card stack cl-pre"><div class="small muted">' + clL('Level ', 'ด่าน ') + (P.i + 1) + (l.ch ? ' · ' + (/^\d/.test(l.ch) ? clL('Topic ', 'หัวข้อ ') + esc(l.ch) : esc(l.ch)) : '') + '</div><h1 style="margin:0">' + esc(l.n) + '</h1>' +
+      (st ? clStarRow(st, true) : '') +
+      '<ul class="cl-facts"><li><b>' + n + '</b><span>' + clL('questions', 'ข้อ') + '</span></li><li><b>~' + clMins(clRank(qs.slice(0, 10))) + '</b><span>' + clL('minutes', 'นาที') + '</span></li><li><b>' + wr + '</b><span>' + clL('written', 'เขียนตอบ') + '</span></li></ul>' +
+      '<p class="small muted" style="margin:0">' + (mcN && wr ? clL('Quick questions first, then the written ones.', 'เริ่มจากข้อเร็ว แล้วตามด้วยข้อเขียนตอบ') : wr ? clL('Answer in your head or type, then check against the mark scheme.', 'ตอบในใจหรือพิมพ์ แล้วตรวจกับเฉลย') : clL('Pick the right answer for each question.', 'เลือกคำตอบที่ถูกในแต่ละข้อ')) +
+        (due ? ' ' + clL('This level needs a refresh: score 70% to make it shine again (half points for a replay).', 'ด่านนี้ต้องทบทวน: ได้ 70% เพื่อให้กลับมาเงางาม (รีเพลย์ได้คะแนนครึ่งหนึ่ง)') : st ? ' ' + clL('Replays earn half points.', 'เล่นซ้ำได้คะแนนครึ่งหนึ่ง') : ' ' + clL('Score 70% to earn a star and open the next level.', 'ได้ 70% เพื่อรับดาวและเปิดด่านถัดไป')) + '</p>' +
+      '<button type="button" class="btn primary cl-big-btn" data-act="cl-lv-go">' + (due ? clL('Start refresh', 'เริ่มทบทวน') : st ? clL('Play again', 'เล่นอีกครั้ง') : clL('Start', 'เริ่ม')) + '</button></section></div>';
+}
+
+/* ---------- owner progress grid: stars per level, never marks or mistakes ---------- */
+function clViewProg(){
+  const games = CL.sets.filter(x => x.k === 'game');
+  if (!games.length) return '<section class="card"><p class="muted" style="margin:0">' + clL('Import a spreadsheet to make a revision game first.', 'นำเข้าสเปรดชีตเพื่อสร้างเกมทบทวนก่อน') + '</p></section>';
+  const g = games.find(x => x.id === CL.pg) || games.find(x => x.id === CL.gid) || games[0], L = g.lv || [], dn = clDay(), c = CL.cls || {};
+  const ids = [...new Set(Object.keys(c.m || {}).concat(CL.scores.map(s => s.id)))].filter(id => (c.m || {})[id]);
+  const rows = ids.map(id => { const s = CL.scores.find(x => x.id === id) || {}, best = s.best || {}, st = L.map((l, i) => clStars(best[clLvKey(g.id, i)])), due = L.map((l, i) => st[i] >= 1 && best[clRk(g.id, i)] != null && dn >= best[clRk(g.id, i)]);
+    return { n: (c.m[id] && c.m[id].n) || s.n || '?', st, due, done: st.filter(x => x).length }; }).sort((a, b) => b.done - a.done || String(a.n).localeCompare(String(b.n)));
+  return '<section class="card stack"><div class="card-h"><h2>' + clL('Progress', 'ความก้าวหน้า') + '</h2></div>' +
+    (games.length > 1 ? '<div class="chips">' + games.map(x => '<button type="button" class="chip" data-act="cl-pg" data-v="' + x.id + '" aria-pressed="' + (x.id === g.id) + '">' + esc(x.t) + '</button>').join('') + '</div>' : '') +
+    '<p class="small muted" style="margin:0">' + clL('Stars per level for each member. ↻ means the level needs a refresh. Answers, marks and mistakes stay private.', 'ดาวในแต่ละด่านของสมาชิก ↻ หมายถึงด่านต้องทบทวน คำตอบ คะแนนเก็บ และข้อผิดยังเป็นส่วนตัว') + '</p>' +
+    '<div class="cl-grid-wrap"><table class="cl-grid"><thead><tr><th scope="col">' + clL('Member', 'สมาชิก') + '</th><th scope="col">' + clL('Done', 'ผ่าน') + '</th>' + L.map((l, i) => '<th scope="col" title="' + esc(l.n) + '">' + (i + 1) + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map(r => '<tr><th scope="row">' + esc(r.n) + '</th><td>' + r.done + '/' + L.length + '</td>' + r.st.map((n, i) => '<td class="s' + n + (r.due[i] ? ' due' : '') + '" title="' + esc(L[i].n) + ': ' + n + ' ★' + (r.due[i] ? ' ↻' : '') + '">' + (n ? n + (r.due[i] ? '↻' : '') : '') + '</td>').join('') + '</tr>').join('') +
+    '</tbody></table></div></section>';
+}
+
+/* ---------- live quiz banner on every tab ---------- */
+async function clWatch(){
+  if (!FB.user || CL.wat) return; CL.wat = 1; CL.wun = [];
+  try {
+    if (CL.idx == null) await clLoadIdx(); const me = clMe(), ids = Object.keys(CL.idx || {}).filter(c => (CL.idx[c] || {}).st === 'in'); CL.wl = {};
+    try { state.clIn = ids; } catch(e){}
+    ids.forEach(cid => { try { CL.wun.push(clF().onSnapshot(clRef('classes', cid, 'live', 'now'), s => { const d = s.exists() ? s.data() : null; CL.wl[cid] = d && ['lobby', 'q', 'rev'].includes(d.st) && d.host !== me ? { t: d.title || '', n: (CL.idx[cid] || {}).n || '' } : null; clBan(); }, () => {})); } catch(e){} });
+  } catch(e){}
+}
+function clBan(){
+  let el = document.getElementById('cl-gban'); const live = Object.keys(CL.wl || {}).filter(c => CL.wl[c] && !(route() === 'class' && CL.cid === c));
+  if (!live.length){ if (el) el.remove(); return; }
+  const c = live[0], w = CL.wl[c];
+  if (!el){ el = document.createElement('button'); el.type = 'button'; el.id = 'cl-gban'; el.className = 'cl-gban'; document.body.appendChild(el); el.addEventListener('click', () => { const cc = el.dataset.c; window.CL_GO = { cid: cc }; if (route() === 'class') render(); else go('class'); }); }
+  el.dataset.c = c; el.innerHTML = '<span class="cl-dot"></span><span class="grow"><b>' + clL('Live quiz in ', 'ควิซสดใน ') + esc(w.n) + '</b>' + (w.t ? '<span class="small"> · ' + esc(w.t) + '</span>' : '') + '</span><span class="btn sm primary">' + clL('Join', 'เข้าร่วม') + '</span>';
+}
+window.addEventListener('hashchange', () => setTimeout(() => { try { clBan(); } catch(e){} }, 50));
 /* the tower: each topic is a floor, each level a block on the floor's two front faces; the list beside it is the accessible control */
 function clTowerFloors(L){
   const chs = [...new Set(L.map(l => l.ch))], per = chs.map(ch => L.map((l, i) => i).filter(i => L[i].ch === ch));
@@ -191,15 +282,15 @@ function clTower(g, G){
       if (s <= k - 1) faces.push(['L', [P(s, k, z + 1), P(s + 1, k, z + 1), P(s + 1, k, z), P(s, k, z)]]);
       if (s >= k - 1){ const y = 2 * k - 2 - s; faces.push(['R', [P(k, y, z + 1), P(k, y + 1, z + 1), P(k, y + 1, z), P(k, y, z)]]); }
       if (i == null){ faces.forEach(([side, q]) => { out += poly(q, 'tw-' + side + ' st'); }); continue; }
-      const n = G.st[i], lock = !G.open(i), cur = i === G.next, cls = lock ? 'lock' : n ? 'done s' + n : cur ? 'cur' : 'open';
+      const n = G.st[i], lock = !G.open(i), cur = i === G.next, cls = lock ? 'lock' : n ? 'done s' + n + (G.due[i] ? ' due' : '') : cur ? 'cur' : 'open';
       out += '<g class="tw-lv ' + cls + (CL.pop === g.id + ':' + i ? ' pop' : '') + '" data-act="cl-lv" data-v="' + i + '"><title>' + esc(clL('Level ', 'ด่าน ') + (i + 1) + ': ' + L[i].n) + '</title>';
       faces.forEach(([side, q], fi) => { const w = quad(q, .2, .8, .18, .78); out += poly(q, 'tw-' + side) + poly(w, 'tw-w');
         const m = [(w[0][0] + w[2][0]) / 2, (w[0][1] + w[2][1]) / 2]; if (fi) return;
-        out += '<text class="tw-t" x="' + m[0].toFixed(1) + '" y="' + (m[1] + 4).toFixed(1) + '">' + (n ? '★'.repeat(n) : lock ? '' : (i + 1)) + '</text>'; });
+        out += '<text class="tw-t" x="' + m[0].toFixed(1) + '" y="' + (m[1] + 4).toFixed(1) + '">' + (n ? (G.due[i] ? '↻' : '★'.repeat(n)) : lock ? '' : (i + 1)) + '</text>'; });
       out += '</g>';
     }
     out += '<polyline class="tw-sep' + (f.part ? '' : ' top') + '" points="' + [P(0, k, z), P(k, k, z), P(k, 0, z)].map(p => p.join(',')).join(' ') + '"/>';
-    const lp = P(k, 0, z + .5); if (!f.part) out += '<text class="tw-lab" x="' + (lp[0] + 10) + '" y="' + (lp[1] + 4) + '">' + esc(f.ch ? (/^\d/.test(f.ch) ? clL('Topic ', 'หัวข้อ ') + f.ch : f.ch) : clL('Levels', 'ด่าน')) + (T.fl.filter(x => x.ch === f.ch).every(x => x.idx.every(i => G.st[i] >= 1)) ? ' ✓' : '') + '</text>'; out += '</g>';
+    const lp = P(k, 0, z + .5); if (!f.part) out += '<text class="tw-lab" x="' + (lp[0] + 10) + '" y="' + (lp[1] + 4) + '">' + esc(f.ch ? (/^\d/.test(f.ch) ? clL('Topic ', 'หัวข้อ ') + f.ch : f.ch) : clL('Levels', 'ด่าน')) + (T.fl.filter(x => x.ch === f.ch).every(x => x.idx.every(i => G.st[i] >= 1)) ? ' ✓' : '') + (G.fix && G.fix[f.ch] ? '<tspan class="tw-fix"> · ' + G.fix[f.ch] + clL(' to fix', ' ข้อต้องแก้') + '</tspan>' : '') + '</text>'; out += '</g>';
   });
   const all = G.done === L.length && L.length, a0 = (k - 1) / 2, a1 = a0 + 1, ap = P(k / 2, k / 2, F + H);
   out += '<g class="tw-roof' + (all ? ' won' : '') + '">' + poly([P(0, 0, F), P(k, 0, F), P(k, k, F), P(0, k, F)], 'tw-top') + poly([P(.18, .18, F), P(k - .18, .18, F), P(k - .18, k - .18, F), P(.18, k - .18, F)], 'tw-top2') +
@@ -212,28 +303,29 @@ function clViewGame(games){
   const un = t => { const m = /unit\s*(\d+)/i.exec(t || ''); return m ? +m[1] : 999; };
   games = games.slice().sort((a, b) => (un(a.t) - un(b.t)) || String(a.t).localeCompare(String(b.t), undefined, { numeric: true }));
   const g = games.find(x => x.id === CL.gid) || games[0]; CL.gid = g.id;
-  const L = g.lv || [], G = clGameStat(g), host = clHost(), chs = [...new Set(L.map(l => l.ch))], snd = clSndOn();
+  const L = g.lv || [], G = clGameStat(g), host = clHost(), chs = [...new Set(L.map(l => l.ch))], snd = clSndOn(), mk = clMissFor(g); G.fix = {}; mk.forEach(k => { const c = L[clMissAll(g.id)[k].lv].ch; G.fix[c] = (G.fix[c] || 0) + 1; }); clSaveToday(g, G);
+  const dueI = G.due.indexOf(true), step = dueI >= 0 ? { i: dueI, t: clL('Refresh: level ', 'ทบทวน: ด่าน ') + (dueI + 1) } : G.next >= 0 ? { i: G.next, t: (G.done ? clL('Continue: level ', 'เล่นต่อ: ด่าน ') : clL('Start: level ', 'เริ่ม: ด่าน ')) + (G.next + 1) } : null;
   const row = i => { const n = G.st[i], lock = !G.open(i), cur = i === G.next;
-    return '<li><button type="button" class="cl-lrow ' + (lock ? 'lock' : n ? 'done' : cur ? 'cur' : 'open') + '" data-act="cl-lv" data-v="' + i + '"' + (cur ? ' aria-current="step"' : '') + '>' +
-      '<span class="cl-lic" aria-hidden="true">' + (n ? '✓' : lock ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : cur ? '▶' : (i + 1)) + '</span>' +
-      '<span class="cl-ltx"><b>' + esc(L[i].n) + '</b><span class="small">' + clL('Level ', 'ด่าน ') + (i + 1) + ' · ' + (L[i].qs || []).length + ' ' + clL('questions', 'ข้อ') + (lock ? ' · ' + clL('locked', 'ล็อกอยู่') : '') + '</span></span>' + (n ? clStarRow(n) : '') + '</button></li>'; };
+    return '<li><button type="button" class="cl-lrow ' + (lock ? 'lock' : n ? 'done' + (G.due[i] ? ' due' : '') : cur ? 'cur' : 'open') + '" data-act="cl-lv" data-v="' + i + '"' + (cur ? ' aria-current="step"' : '') + '>' +
+      '<span class="cl-lic" aria-hidden="true">' + (n ? (G.due[i] ? '↻' : '✓') : lock ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : cur ? '▶' : (i + 1)) + '</span>' +
+      '<span class="cl-ltx"><b>' + esc(L[i].n) + '</b><span class="small">' + clL('Level ', 'ด่าน ') + (i + 1) + ' · ' + (L[i].qs || []).length + ' ' + clL('questions', 'ข้อ') + (lock ? ' · ' + clL('locked', 'ล็อกอยู่') : G.due[i] ? ' · <b class="cl-duet">' + clL('needs a refresh', 'ต้องทบทวน') + '</b>' : '') + '</span></span>' + (n ? clStarRow(n) : '') + '</button></li>'; };
   const list = chs.map(ch => { const idx = L.map((l, i) => i).filter(i => L[i].ch === ch), d = idx.filter(i => G.st[i] >= 1).length;
-    return '<h3 class="cl-lh"><span>' + esc(ch ? (/^\d/.test(ch) ? clL('Topic ', 'หัวข้อ ') + ch : ch) : clL('Levels', 'ด่าน')) + '</span><span class="small muted">' + d + '/' + idx.length + '</span></h3><ol class="cl-lrows">' + idx.map(row).join('') + '</ol>'; }).join('');
+    return '<h3 class="cl-lh"><span>' + esc(ch ? (/^\d/.test(ch) ? clL('Topic ', 'หัวข้อ ') + ch : ch) : clL('Levels', 'ด่าน')) + '</span><span class="small muted">' + d + '/' + idx.length + '</span></h3><ol class="cl-lrows">' + (G.fix[ch] ? '<li><button type="button" class="cl-lrow fix" data-act="cl-fix" data-v="' + esc(ch) + '"><span class="cl-lic" aria-hidden="true">!</span><span class="cl-ltx"><b>' + clL('Fix my mistakes', 'แก้ข้อที่ผิด') + '</b><span class="small">' + G.fix[ch] + ' ' + clL(G.fix[ch] === 1 ? 'question' : 'questions', 'ข้อ') + ' · ' + clL('only you can see these', 'เห็นได้เฉพาะคุณ') + '</span></span></button></li>' : '') + idx.map(row).join('') + '</ol>'; }).join('');
   const key = g.id + ':' + G.next; if (CL.lscroll !== key){ CL.lscroll = key; setTimeout(() => { const box = document.querySelector('.cl-lvlist'), r = box && box.querySelector('.cl-lrow.cur'); if (box && r && box.scrollHeight > box.clientHeight + 4) box.scrollTop = r.offsetTop - box.offsetTop - 80; }, 40); }
   if (CL.pop) setTimeout(() => { CL.pop = null; }, 1600);
   return '<div class="stack cl-game">' +
     (games.length > 1 ? '<div class="chips">' + games.map(x => '<button type="button" class="chip" data-act="cl-game" data-v="' + x.id + '" aria-pressed="' + (x.id === g.id) + '">' + esc(x.t) + (x.h ? ' · ' + clL('hidden', 'ซ่อน') : '') + '</button>').join('') + '</div>' : '') +
     '<section class="card cl-ghead"><div class="grow"><div class="small muted">' + clL('Revision game', 'เกมทบทวน') + (g.h ? ' · <b>' + clL('hidden from students', 'ซ่อนจากนักเรียน') + '</b>' : '') + '</div><h2 style="margin:2px 0 6px">' + esc(g.t) + '</h2>' +
       '<div class="cl-gbar"><i style="width:' + (L.length ? 100 * G.done / L.length : 0) + '%"></i></div><p class="small" style="margin:6px 0 0"><b>' + G.done + '/' + L.length + '</b> ' + clL('levels', 'ด่าน') + ' · <b>' + G.stars + '/' + L.length * 3 + '</b> ★</p></div>' +
-      '<div class="row" style="gap:8px;align-items:center">' + clSndBtn(snd) +
-      (G.next >= 0 ? '<button type="button" class="btn primary" data-act="cl-lv" data-v="' + G.next + '">' + (G.done ? clL('Continue: level ', 'เล่นต่อ: ด่าน ') : clL('Start: level ', 'เริ่ม: ด่าน ')) + (G.next + 1) + '</button>' : G.done === L.length ? '<span class="pill good">' + clL('All levels cleared', 'ผ่านครบทุกด่าน') + '</span>' : '') + '</div></section>' +
+      '<div class="cl-gact">' + (step ? '<button type="button" class="btn primary" data-act="cl-lv" data-v="' + step.i + '">' + step.t + '</button><span class="small muted">' + esc(L[step.i].n) + ' · ~' + clMins(L[step.i].qs.slice(0, 10)) + ' ' + clL('min', 'นาที') + '</span>' : G.done === L.length ? '<span class="pill good">' + clL('All levels cleared', 'ผ่านครบทุกด่าน') + '</span>' : '') +
+      (G.dueN > 1 ? '<span class="small cl-duet">' + G.dueN + ' ' + clL('levels need a refresh', 'ด่านต้องทบทวน') + '</span>' : '') + clSndBtn(snd) + '</div></section>' +
     '<div class="cl-gwrap"><div class="cl-scene">' + clTower(g, G) + '</div>' +
       '<aside class="card cl-lvlist" aria-label="' + clL('Levels', 'ด่าน') + '"><h2 style="margin:0">' + clL('Levels', 'ด่าน') + '</h2><p class="small muted" style="margin:2px 0 6px">' + clL('Score 70% for a star and the next level. 85% for two stars, 100% for three.', 'ได้ 70% เพื่อรับดาวและด่านถัดไป 85% ได้ 2 ดาว 100% ได้ 3 ดาว') + '</p>' + list + '</aside></div>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="cl-prac" data-v="1">' + clL('Practice sets and live quiz', 'ชุดฝึกและควิซสด') + '</button>' + (host ? '<button type="button" class="btn ghost" data-act="cl-mng">' + clL('Manage games and sets', 'จัดการเกมและชุด') + '</button>' : '') + (G.done ? '<button type="button" class="linkbtn small" data-act="cl-reset" data-v="' + g.id + '">' + clL('Reset my stars', 'เริ่มดาวของฉันใหม่') + '</button>' : '') + '</div></div>';
 }
 /* sound: uses the site's own sound setting (off until turned on) */
 function clSndOn(){ const m = (typeof prefs === 'function' && prefs().sfx) || 'off'; return m !== 'off'; }
-function clSndBtn(on){ return '<button type="button" class="btn sm ghost cl-snd" data-act="cl-snd" aria-pressed="' + on + '" aria-label="' + (on ? clL('Sound on. Turn off', 'เสียงเปิดอยู่ ปิดเสียง') : clL('Sound off. Turn on', 'เสียงปิดอยู่ เปิดเสียง')) + '" title="' + (on ? clL('Sound on', 'เปิดเสียง') : clL('Sound off', 'ปิดเสียง')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>' + (on ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="m16 9 5 6M21 9l-5 6"/>') + '</svg></button>'; }
+function clSndBtn(on){ return '<button type="button" class="btn sm ghost cl-snd" data-act="cl-snd" aria-pressed="' + on + '" aria-label="' + (on ? clL('Sound on. Turn off', 'เสียงเปิดอยู่ ปิดเสียง') : clL('Sound off. Turn on', 'เสียงปิดอยู่ เปิดเสียง')) + '" title="' + (on ? clL('Sound on', 'เปิดเสียง') : clL('Sound off', 'ปิดเสียง')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>' + (on ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="m16 9 5 6M21 9l-5 6"/>') + '</svg><span>' + (on ? clL('Sound on', 'เสียงเปิด') : clL('Sound off', 'เสียงปิด')) + '</span></button>'; }
 function clSfx(k, a){ try { if (typeof sfx === 'function') sfx(k, false, a); } catch(e){} }
 /* ---------- manage (owner/helpers): select many, delete at once, rename, hide/show ---------- */
 function clViewManage(){
@@ -276,13 +368,17 @@ function clViewSolo(){
       (S.res && S.res.nb.length ? '<p style="margin:0">' + clL('New badge: ', 'เหรียญใหม่: ') + S.res.nb.map(b => '<span class="pill good">' + esc(clL(CL_BADGES[b][0], CL_BADGES[b][1])) + '</span>').join(' ') + '</p>' : '') +
       (S.miss.length ? '<details class="cl-miss"><summary>' + clL('Questions to look at again', 'ข้อที่ควรทบทวน') + ' (' + S.miss.length + ')</summary><ul class="uni-mini">' + S.miss.map(x => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul></details>' : '') +
       (S.saveErr ? '<p class="small cl-errl" style="margin:0">' + esc(S.saveErr) + '</p>' : '') +
-      '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + S.sid + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn" data-act="cl-solo-x">' + clL('Back to class', 'กลับห้องเรียน') + '</button><button type="button" class="btn ghost" data-act="cl-tab" data-v="board">' + clL('Leaderboard', 'อันดับ') + '</button></div></section></div>';
+      (S.fix != null ? (() => { const g = CL.sets.find(x => x.id === S.gid), left = g ? clMissFor(g, S.fix === '\u0000' ? null : S.fix).length : 0; return '<p style="margin:0">' + (left ? clL(left + ' still to fix. Get a question right twice to clear it.', 'เหลือ ' + left + ' ข้อ ตอบถูก 2 ครั้งเพื่อเคลียร์') : clL('All mistakes here are fixed.', 'แก้ข้อผิดที่นี่ครบแล้ว')) + '</p><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">' + (left ? '<button type="button" class="btn primary" data-act="cl-fix" data-v="' + esc(S.fix) + '">' + clL('Fix more', 'แก้ต่อ') + '</button>' : '') + '<button type="button" class="btn' + (left ? '' : ' primary') + '" data-act="cl-solo-x">' + clL('Back to the tower', 'กลับไปที่หอคอย') + '</button></div></section></div>'; })() :
+      '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn primary" data-act="cl-solo" data-v="' + S.sid + '">' + clL('Play again', 'เล่นอีกครั้ง') + '</button><button type="button" class="btn" data-act="cl-solo-x">' + clL('Back to class', 'กลับห้องเรียน') + '</button><button type="button" class="btn ghost" data-act="cl-tab" data-v="board">' + clL('Leaderboard', 'อันดับ') + '</button></div></section></div>');
   }
   const top = '<div class="stack cl-v cl-play"><div class="row" style="justify-content:space-between;align-items:center"><button type="button" class="linkbtn small" data-act="cl-solo-x">✕ ' + clL('Stop', 'หยุด') + '</button><span class="small muted">' + (S.lvn ? esc(S.lvn) + ' · ' : '') + (S.i + 1) + ' / ' + S.qs.length + ' · ' + S.pts + ' ' + clL('pts', 'คะแนน') + (S.run > 1 ? ' · ' + S.run + clL(' in a row', ' ติดกัน') : '') + '</span></div>' +
     '<div class="cl-prog"><i style="width:' + (100 * S.i / S.qs.length) + '%"></i></div>' + '<section class="card cl-q"><p class="cl-qt">' + esc(q.q) + '</p>' + (q.r ? '<p class="small muted" style="margin:6px 0 0">' + q.m.length + ' ' + clL(q.m.length === 1 ? 'mark' : 'marks', 'คะแนน') + '</p>' : '') + '</section>';
   if (q.r){
     if (!S.reveal) return top + '<textarea id="cl-rc" class="cl-rc" rows="4" placeholder="' + clL('Type your answer, or answer in your head…', 'พิมพ์คำตอบ หรือคิดในใจ…') + '">' + esc(S.typed || '') + '</textarea><button type="button" class="btn primary cl-big-btn" data-act="cl-rc-show">' + clL('Show the mark scheme', 'ดูเฉลย') + '</button></div>';
     const got = S.tick.size;
+    if (q.m.length === 1 && !S.done) return top + (S.typed ? '<section class="card cl-mine"><div class="small muted">' + clL('Your answer', 'คำตอบของคุณ') + '</div><p style="margin:2px 0 0">' + esc(S.typed) + '</p></section>' : '') +
+      '<section class="card cl-flip"><div class="small muted">' + clL('Answer', 'คำตอบ') + '</div><p class="cl-qt" style="margin:4px 0 0">' + esc(q.m[0]) + '</p>' + (q.e ? '<p class="small" style="margin:8px 0 0">' + esc(q.e) + '</p>' : '') + '</section>' +
+      '<div class="cl-two"><button type="button" class="btn cl-big-btn cl-no" data-act="cl-rc-one" data-v="0">' + clL('Not yet', 'ยังไม่ได้') + '</button><button type="button" class="btn primary cl-big-btn" data-act="cl-rc-one" data-v="1">' + clL('Got it', 'ได้แล้ว') + '</button></div></div>';
     return top + (S.typed ? '<section class="card cl-mine"><div class="small muted">' + clL('Your answer', 'คำตอบของคุณ') + '</div><p style="margin:2px 0 0">' + esc(S.typed) + '</p></section>' : '') +
       '<p class="small muted" style="margin:0">' + (S.done ? '' : clL('Tick each point you got' + (S.typed ? ' (we ticked the ones that match your words; check them)' : '') + '.', 'ติ๊กจุดที่คุณตอบได้' + (S.typed ? ' (ระบบติ๊กให้ตามคำที่ตรงกัน โปรดตรวจ)' : ''))) + '</p>' +
       '<ul class="cl-mk">' + q.m.map((m, j) => '<li><button type="button" class="cl-mkb' + (S.tick.has(j) ? ' on' : '') + '" data-act="cl-rc-tick" data-v="' + j + '"' + (S.done ? ' disabled' : '') + ' aria-pressed="' + S.tick.has(j) + '"><span class="cl-box" aria-hidden="true">' + (S.tick.has(j) ? '✓' : '') + '</span><span class="grow">' + esc(m) + '</span></button></li>').join('') + '</ul>' +
@@ -305,7 +401,8 @@ function clViewLvDone(S){
   return '<div class="stack cl-v"><section class="card stack cl-done">' + (S.party ? '' : (S.party = 1, (() => { try { SFX.last.win = Date.now(); } catch(e){} })(), typeof confetti === 'function' && n >= 1 ? confetti('var(--primary)') : '')) +
     '<div class="small muted">' + clL('Level ', 'ด่าน ') + (S.lvi + 1) + ' · ' + esc(S.lvn || '') + '</div>' + clStarRow(n, true) +
     '<h1 style="margin:0">' + (n === 3 ? clL('Perfect!', 'สมบูรณ์แบบ!') : n === 2 ? clL('Great work', 'เยี่ยมมาก') : n === 1 ? clL('Level cleared', 'ผ่านด่านแล้ว') : clL('Not quite yet', 'ยังไม่ผ่าน')) + '</h1>' +
-    '<p style="margin:0">' + S.mk + '/' + S.mt + ' ' + clL('marks', 'คะแนนเก็บ') + ' (' + pct + '%) · +' + S.pts + ' ' + clL('points', 'คะแนน') + '</p>' +
+    '<p style="margin:0">' + S.mk + '/' + S.mt + ' ' + clL('marks', 'คะแนนเก็บ') + ' (' + pct + '%) · +' + S.pts + ' ' + clL('points', 'คะแนน') + (S.half ? ' <span class="small muted">(' + clL('half points for a replay', 'รีเพลย์ได้คะแนนครึ่งหนึ่ง') + ')</span>' : '') + '</p>' +
+    (S.shine ? '<p class="cl-unlock"><b>' + clL('Refreshed!', 'ทบทวนแล้ว!') + '</b> ' + clL('This level shines again. Next refresh in a longer gap.', 'ด่านนี้กลับมาเงางาม ครั้งต่อไปจะห่างขึ้น') + '</p>' : '') +
     (n === 0 ? '<p class="small muted" style="margin:0">' + clL('You need 70% to earn a star and unlock the next level.', 'ต้องได้ 70% เพื่อรับดาวและปลดล็อกด่านถัดไป') + '</p>' : n < 3 ? '<p class="small muted" style="margin:0">' + clL(n === 1 ? 'Get 85% for two stars.' : 'Get 100% for three stars.', n === 1 ? 'ได้ 85% เพื่อรับ 2 ดาว' : 'ได้ 100% เพื่อรับ 3 ดาว') + '</p>' : '') +
     (unlocked ? '<p class="cl-unlock"><b>' + clL('Level ' + (nx + 1) + ' unlocked: ', 'ปลดล็อกด่าน ' + (nx + 1) + ': ') + '</b>' + esc(L[nx].n) + '</p>' : '') +
     (S.res && S.res.nb.length ? '<p style="margin:0">' + clL('New badge: ', 'เหรียญใหม่: ') + S.res.nb.map(b => '<span class="pill good">' + esc(clL(CL_BADGES[b][0], CL_BADGES[b][1])) + '</span>').join(' ') + '</p>' : '') +
@@ -389,8 +486,8 @@ async function clAct(act, v, b){
   try {
     switch (act){
       case 'cl-open': clOpen(v); window.scrollTo({ top: 0 }); return true;
-      case 'cl-back': clStop(); CL.mng = null; CL.cid = null; CL.cls = null; CL.lv = null; CL.solo = null; CL.idx = null; render(); return true;
-      case 'cl-tab': CL.tab = v; CL.solo = null; CL.edit = null; CL.imp = null; CL.mng = null; render(); return true;
+      case 'cl-back': clStop(); CL.mng = null; CL.pre = null; CL.cid = null; CL.cls = null; CL.lv = null; CL.solo = null; CL.idx = null; render(); return true;
+      case 'cl-tab': CL.tab = v; CL.solo = null; CL.pre = null; CL.edit = null; CL.imp = null; CL.mng = null; render(); return true;
       case 'cl-tf': CL.tf = v; render(); return true;
       case 'cl-prac': CL.prac = !!v; render(); window.scrollTo({ top: 0 }); return true;
       case 'cl-mng': CL.mng = { sel: new Set(), ren: null, busy: '' }; render(); window.scrollTo({ top: 0 }); return true;
@@ -415,7 +512,16 @@ async function clAct(act, v, b){
       case 'cl-snd': { const on = !clSndOn(); prefs().sfx = on ? 'all' : 'off'; prefs().sfxAsked = 1; commit(); if (on) sfx('unlock', true); return true; }
       case 'cl-lv': { const g = CL.sets.find(x => x.id === CL.gid) || CL.sets.find(x => x.k === 'game'); if (!g) return true; const i = +v, G = clGameStat(g); clSfx('tap');
         if (!G.open(i)){ toast(clL('Score 70% on level ' + i + ' to unlock this one.', 'ทำให้ได้ 70% ในด่าน ' + i + ' เพื่อปลดล็อกด่านนี้')); return true; }
-        const l = g.lv[i]; CL.solo = { sid: clLvKey(g.id, i), gid: g.id, lvi: i, lvn: l.n, prev: G.st[i], qs: clShuffle(l.qs).slice(0, 10).map(clPrep), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; render(); window.scrollTo({ top: 0 }); return true; }
+        CL.pre = { gid: g.id, i }; CL.solo = null; render(); window.scrollTo({ top: 0 }); return true; }
+      case 'cl-pre-x': CL.pre = null; render(); return true;
+      case 'cl-lv-go': { const P = CL.pre, g = P && CL.sets.find(x => x.id === P.gid); if (!g) return true; const i = P.i, G = clGameStat(g), l = g.lv[i]; CL.pre = null;
+        CL.solo = { sid: clLvKey(g.id, i), gid: g.id, lvi: i, lvn: l.n, prev: G.st[i], rf: G.st[i] >= 1, qs: clRank(clShuffle(l.qs).slice(0, 10)).map(q => Object.assign(clPrep(q), { lv: i })), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
+      case 'cl-fix': { const g = CL.sets.find(x => x.id === CL.gid); if (!g) return true; const ch = v === '\u0000' ? null : v, ks = new Set(clMissFor(g, ch)), qs = [];
+        (g.lv || []).forEach((l, li) => (l.qs || []).forEach(q => { if (ks.has(clKey(q.q)) && clMissAll(g.id)[clKey(q.q)].lv === li) qs.push(Object.assign({}, q, { lv: li })); }));
+        if (!qs.length){ toast(clL('Nothing to fix here.', 'ไม่มีข้อให้แก้ที่นี่')); return true; }
+        CL.solo = { sid: null, fix: v, gid: g.id, lvn: clL('Fix my mistakes', 'แก้ข้อที่ผิด'), qs: clRank(clShuffle(qs).slice(0, 10)).map(q => Object.assign(clPrep(q), { lv: q.lv })), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; clSfx('tap'); render(); window.scrollTo({ top: 0 }); return true; }
+      case 'cl-rc-one': { const S = CL.solo; if (!S || S.done) return true; S.tick = +v ? new Set([0]) : new Set(); return clAct('cl-rc-done', '', b); }
+      case 'cl-pg': CL.pg = v; render(); return true;
       case 'cl-kf': CL.kf = v; render(); return true;
       case 'cl-bm': CL.bm = v; render(); return true;
       case 'cl-join-x': CL.join = null; render(); return true;
@@ -440,14 +546,19 @@ async function clAct(act, v, b){
         const id = E.id === 'new' ? clCode(16).toLowerCase() : E.id; await F.setDoc(clRef('classes', CL.cid, 'sets', id), { t, qs: p.qs, by: clName(), at: Date.now() }, { merge: true }); CL.edit = null; toast(clL('Set saved.', 'บันทึกชุดแล้ว')); render(); return true; }
       case 'cl-del-set': if (!confirmInline(b, clL('Tap again to delete', 'แตะอีกครั้งเพื่อลบ'))) return true; await F.deleteDoc(clRef('classes', CL.cid, 'sets', v)); CL.edit = null; render(); return true;
       case 'cl-solo': { const s = CL.sets.find(x => x.id === v); if (!s || !(s.qs || []).length) return true; CL.solo = { sid: s.id, qs: clShuffle(s.qs).slice(0, 15).map(clPrep), i: 0, mk: 0, mt: 0, pts: 0, run: 0, pick: null, miss: [], tick: new Set() }; CL.tab = 'play'; render(); window.scrollTo({ top: 0 }); return true; }
-      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; S.mt++; if (S.right){ S.run++; S.mk++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; clSfx('ok', S.run); } else { S.run = 0; S.miss.push(q.q); clSfx('no'); } render(); return true; }
+      case 'cl-solo-a': { const S = CL.solo, q = S.qs[S.i]; if (!S || S.pick != null) return true; S.pick = +v; S.right = q.o[+v].k === q.c; S.mt++; if (S.right){ S.run++; S.mk++; S.last = 10 + Math.min(10, (S.run - 1) * 2); S.pts += S.last; clSfx('ok', S.run); } else { S.run = 0; S.miss.push(q.q); clSfx('no'); } if (S.gid) clMissMark(S.gid, q.lv, q, S.right); render(); return true; }
       case 'cl-rc-show': { const S = CL.solo, q = S.qs[S.i], t = (document.getElementById('cl-rc') || {}).value || ''; S.typed = t.trim().slice(0, 2000); S.reveal = true; S.tick = clAutoTick(S.typed, q.m); S.done = false; render(); return true; }
       case 'cl-rc-tick': { const S = CL.solo; if (S.done) return true; const j = +v; if (S.tick.has(j)) S.tick.delete(j); else S.tick.add(j); render(); return true; }
       case 'cl-rc-done': { const S = CL.solo, q = S.qs[S.i], got = S.tick.size, full = got === q.m.length; S.done = true; S.mt += q.m.length; S.mk += got;
         if (full){ S.run++; } else S.run = 0; if (!full) S.miss.push(q.q);
-        S.last = got * 10 + (full ? 5 + Math.min(10, (S.run - 1) * 2) : 0); S.pts += S.last; clSfx(got ? 'ok' : 'no', full ? S.run : 1); render(); return true; }
+        S.last = got * 10 + (full ? 5 + Math.min(10, (S.run - 1) * 2) : 0); S.pts += S.last; clSfx(got ? 'ok' : 'no', full ? S.run : 1); if (S.gid) clMissMark(S.gid, q.lv, q, full); render(); return true; }
       case 'cl-solo-next': { const S = CL.solo; S.i++; S.pick = null; S.reveal = false; S.typed = ''; S.tick = new Set(); S.done = false; if (S.i >= S.qs.length){ const pct = S.mt ? Math.round(100 * S.mk / S.mt) : 0, bd = []; if (!(clMyScore().b || []).includes('first')) bd.push('first'); if (pct === 100) bd.push('perfect');
-          render(); try { S.res = await clAddPoints(S.pts, { sid: S.sid, pct, b: bd }); } catch(e){ S.saveErr = clErr(e); } } render(); window.scrollTo({ top: 0 }); return true; }
+          const set = {}; if (S.lvi != null){ const best = clMyScore().best || {}, rk = clRk(S.gid, S.lvi), vk = clVk(S.gid, S.lvi), dn = clDay(), due = best[rk], v0 = best[vk] || 3;
+            if (pct >= 70){ if (S.prev < 1 || due == null){ set[vk] = 3; set[rk] = dn + 3; } else if (dn >= due){ const nv = CL_GAPS[Math.min(CL_GAPS.length - 1, CL_GAPS.indexOf(v0) + 1)] || 7; set[vk] = nv; set[rk] = dn + nv; S.shine = 1; } }
+            else if (S.prev >= 1){ set[vk] = 3; set[rk] = dn; }
+            if (S.rf){ S.pts = Math.round(S.pts / 2); S.half = 1; } }
+          try { commitQuiet(); } catch(e){}
+          render(); try { S.res = await clAddPoints(S.pts, S.sid ? { sid: S.sid, pct, b: bd, set } : { b: bd }); } catch(e){ S.saveErr = clErr(e); } } render(); window.scrollTo({ top: 0 }); return true; }
       case 'cl-solo-x': CL.solo = null; render(); return true;
       case 'cl-imp': CL.imp = { st: 'pick' }; render(); return true;
       case 'cl-imp-x': CL.imp = null; render(); return true;
@@ -543,10 +654,10 @@ function clRows(rows){
   rows = rows.filter(r => r && r.some(c => String(c || '').trim()));
   if (!rows.length) return [];
   const h = rows[0].map(c => String(c || '').toLowerCase().trim());
-  let qi = h.findIndex(c => /question|prompt/.test(c)), ai = h.findIndex(c => /answer|mark|solution/.test(c)), ti = h.findIndex(c => /topic|chapter|section|unit/.test(c));
+  let qi = h.findIndex(c => /question|prompt/.test(c)), ai = h.findIndex(c => /answer|mark|solution/.test(c)), ti = h.findIndex(c => /topic|chapter|section|unit/.test(c)), di = h.findIndex(c => /difficult/.test(c));
   let body = rows.slice(1);
   if (qi < 0 || ai < 0){ body = rows; const numFirst = rows.slice(0, 5).every(r => /^\d+$/.test(String(r[0] || '').trim())); qi = numFirst ? 1 : 0; ai = qi + 1; ti = (rows[0].length > ai + 1) ? ai + 1 : -1; }
-  return body.map(r => ({ q: String(r[qi] || '').trim(), a: String(r[ai] || '').trim(), t: ti >= 0 ? String(r[ti] || '').trim() : '' })).filter(x => x.q && x.a);
+  return body.map(r => ({ q: String(r[qi] || '').trim(), a: String(r[ai] || '').trim(), t: ti >= 0 ? String(r[ti] || '').trim() : '', d: di >= 0 ? clDiffParse(r[di]) : 0 })).filter(x => x.q && x.a);
 }
 function clTopic(t){
   let s = String(t || '').replace(/\s+/g, ' ').trim(); const laq = /^LAQ\b\s*:?\s*/i.test(s); s = s.replace(/^LAQ\b\s*:?\s*/i, '');
@@ -566,11 +677,11 @@ function clChunks(a, size){ const k = Math.ceil(a.length / size), per = Math.cei
 function clNumCmp(a, b){ const pa = (a || '99').split('.').map(Number), pb = (b || '99').split('.').map(Number); return (pa[0] - pb[0]) || ((pa[1] || 0) - (pb[1] || 0)); }
 function clPlan(items){
   const topics = new Map();
-  items.forEach(it => { const T = clTopic(it.t); const k = (T.laq ? 'L' : 'S') + T.key; if (!topics.has(k)) topics.set(k, { ...T, items: [] }); topics.get(k).items.push({ q: clClean(it.q).slice(0, 600), m: clPoints(it.a) }); });
+  items.forEach(it => { const T = clTopic(it.t); const k = (T.laq ? 'L' : 'S') + T.key; if (!topics.has(k)) topics.set(k, { ...T, items: [] }); topics.get(k).items.push(Object.assign({ q: clClean(it.q).slice(0, 600), m: clPoints(it.a) }, it.d ? { d: it.d } : {})); });
   const all = [...topics.values()].sort((a, b) => clNumCmp(a.num, b.num) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   const sets = [], chName = c => c ? clL('Topic ', 'หัวข้อ ') + c : clL('Other', 'อื่น ๆ');
   // written-answer sets: one topic each, small neighbouring topics joined, at most 30 questions
-  let cur = null; const flush = () => { if (cur && cur.qs.length){ sets.push({ t: cur.names.join(' · ').slice(0, 78), g: chName(cur.ch), k: 'rc', qs: cur.qs.map(x => ({ q: x.q, m: x.m })) }); } cur = null; };
+  let cur = null; const flush = () => { if (cur && cur.qs.length){ sets.push({ t: cur.names.join(' · ').slice(0, 78), g: chName(cur.ch), k: 'rc', qs: cur.qs.map(x => Object.assign({ q: x.q, m: x.m }, x.d ? { d: x.d } : {})) }); } cur = null; };
   all.filter(T => !T.laq).forEach(T => { if (cur && (cur.ch !== T.ch || cur.qs.length + T.items.length > 30 || cur.qs.length >= 8)) flush(); if (!cur) cur = { ch: T.ch, names: [], qs: [] }; cur.names.push((T.num ? T.num + ' ' : '') + T.name); T.items.forEach(x => { if (cur.qs.length >= 30){ flush(); cur = { ch: T.ch, names: [(T.num ? T.num + ' ' : '') + T.name + ' (cont.)'], qs: [] }; } cur.qs.push(x); }); });
   flush();
   // long-answer questions: one set per chapter
@@ -587,7 +698,7 @@ function clPlan(items){
       const ds = []; for (const y of near.concat(far)){ if (ds.length >= 3) break; if (!ds.some(d => d.toLowerCase() === y.ans.toLowerCase() || sim(d, y.ans) >= 0.5)) ds.push(y.ans); }
       if (ds.length < 3) return; ds.forEach(d => used.set(d, (used.get(d) || 0) + 1));
       const c0 = Math.floor(Math.random() * 4), a = ds.slice(); a.splice(c0, 0, x.ans);
-      const mq = { q: x.q, a: a.map(s => s.slice(0, 240)), c: c0, e: '' }; qs.push(mq); x.src.mcq = mq;
+      const mq = Object.assign({ q: x.q, a: a.map(s => s.slice(0, 240)), c: c0, e: '' }, x.d ? { d: x.d } : {}); qs.push(mq); x.src.mcq = mq;
     });
     const ch = clChunks(qs, 25); ch.forEach((part, i) => sets.push({ t: clL('Quick-fire · ', 'ปรนัย · ') + chName(c) + (ch.length > 1 ? ' (' + (i + 1) + ')' : ''), g: chName(c), k: 'qf', qs: part }));
   });
@@ -600,7 +711,7 @@ function clPlan(items){
     nb.items.push(...L.items); const a = nb.n.split(' '), b = L.n.split(' '); nb.n = a[0] === b[0] ? nb.n + ' & ' + b.slice(1).join(' ') : nb === lv[i - 1] ? nb.n + ' · ' + L.n : L.n + ' · ' + nb.n; lv.splice(i, 1); i--; }
   for (let i = 0; i < lv.length; i++){ const L = lv[i]; if (L.items.length <= 20) continue; const k = Math.ceil(L.items.length / 15), parts = Array.from({ length: k }, () => []);
     L.items.forEach((x, j) => parts[j % k].push(x)); lv.splice(i, 1, ...parts.map((items, j) => ({ ...L, n: L.n + ' (' + (j + 1) + '/' + k + ')', items }))); i += k - 1; }
-  const game = { k: 'game', lv: lv.map(L => ({ n: L.n.slice(0, 70), ch: L.ch, qs: L.items.map(x => x.mcq ? { q: x.mcq.q, a: x.mcq.a, c: x.mcq.c } : { q: x.q, m: x.m }) })) };
+  const game = { k: 'game', lv: lv.map(L => ({ n: L.n.slice(0, 70), ch: L.ch, qs: L.items.map(x => Object.assign(x.mcq ? { q: x.mcq.q, a: x.mcq.a, c: x.mcq.c } : { q: x.q, m: x.m }, x.d ? { d: x.d } : {})) })) };
   return { sets, game, nq: items.length, nt: all.length };
 }
 function clViewImport(){
