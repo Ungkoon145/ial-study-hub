@@ -594,3 +594,5 @@ function thApply(root){
   todo.forEach(n => { const o = n.parentElement.dataset.th; const r = o ? n.nodeValue.replace(n.nodeValue.trim(), o) : thText(n.nodeValue); if (r != null && r !== n.nodeValue) n.nodeValue = r; });
   root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(e => ['placeholder', 'aria-label', 'title'].forEach(a => { const v = e.getAttribute(a); if (v && /[A-Za-z]/.test(v)){ const r = thText(v); if (r != null) e.setAttribute(a, r); } }));
 }
+
+Object.assign(TH, {"Past-paper questions":"ข้อสอบเก่าตามหัวข้อ","Question ↗":"ข้อสอบ ↗","Report ↗":"รายงานผู้ตรวจ ↗","Tick anyway":"ติ๊กเลย","Check your answer against the mark scheme first, then tick it.":"ตรวจคำตอบกับเกณฑ์การให้คะแนนก่อน แล้วค่อยติ๊ก","Show fewer":"แสดงน้อยลง"});

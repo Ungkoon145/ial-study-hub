@@ -19,9 +19,24 @@ for f in sorted(glob.glob('/home/claude/pq/*.txt')):
     for s, qs in papers.items():
         tot = sum(q[2] for q in qs)
         if u in TOTAL and tot != TOTAL[u]: warn.append(f'{u} {s}: marks {tot} != {TOTAL[u]}')
+    msf = f'/home/claude/ms/{u}.txt'
+    if os.path.exists(msf):
+        ms, cs = {}, None
+        for line in open(msf, encoding='utf8'):
+            line = line.strip()
+            if line.startswith('## '): cs = line[3:].strip(); ms[cs] = {}; continue
+            for tok in line.split():
+                a, b = tok.split(':'); ms[cs][int(a)] = int(b)
+        for s, qs in papers.items():
+            pg = ms.get(s, {}); prev = 0
+            for q in qs:
+                mp = pg.get(q[0], 0)
+                if mp and mp < prev: warn.append(f'{u} {s} Q{q[0]}: mark-scheme page {mp} before previous {prev}'); mp = 0
+                if mp: prev = mp; q.append(mp)
+            if not pg: warn.append(f'{u} {s}: no mark-scheme pages')
     data[u] = papers
 js = ('/* Past-paper questions tagged by topic, built by IAL Revise from the question papers (build/pastqs.py).\n'
-      '   PAST_Q[unit][session] = [[question, start page, marks, [topic indexes]], ...]. Question papers (c) Pearson Education;\n'
+      '   PAST_Q[unit][session] = [[question, start page, marks, [topic indexes], mark-scheme page], ...]. Question papers (c) Pearson Education;\n'
       '   links open the paper where the site already links it (Pearson, Physics & Maths Tutor or PaperLords). */\n'
       'var PAST_Q = ' + json.dumps(data, separators=(',', ':')) + ';\n')
 open(OUT, 'w', encoding='utf8').write(js)
