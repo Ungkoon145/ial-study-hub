@@ -2,7 +2,7 @@
    App files come from the saved copy first (fast on weak signal); a new version is saved whole when this file changes,
    but unchanged files are only re-checked with the server (no re-download), which saves mobile data after each update.
    Papers and notes are PDFs on Pearson's and PMT's own sites. Papers a student saves for offline use (PMT only) are kept in 'ial-pdf' and open through ./offline-pdf?u=<url>. */
-const CACHE = 'ial-study-hub-20261209224614';
+const CACHE = 'ial-study-hub-20261209224935';
 const IMG = 'ial-img-1';      // PMT picture flashcards, saved as they're viewed or from Settings
 const LIB = 'ial-lib';        // sign-in and sync libraries (versioned URLs, so they never go stale)
 const FILES = ['./index.html', './privacy.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
@@ -40,7 +40,8 @@ self.addEventListener('fetch', e => {
   if (u.origin !== location.origin) return;   // PDFs, Firebase sync and other sites go straight to the network
   if (u.pathname.includes('/__notif/')) return;
   if (u.pathname.endsWith('/offline-pdf')){ e.respondWith(offPdf(u.searchParams.get('u') || '')); return; }
-  if (u.pathname.includes('/music/')) return;   // study music streams from the network (range requests); never cached
+  if (u.pathname.includes('/music/')) return;
+  if (u.pathname.includes('/vendor/pdfpack/')) return;   // PDF-pack tools load only when a pack is made; always fresh from the network   // study music streams from the network (range requests); never cached
   if (/\/(th\/)?past-papers\//.test(u.pathname) || /\/(sitemap\.xml|robots\.txt|404\.html)$/.test(u.pathname)) return;   // web pages for search engines: always fresh from the network
   if (u.pathname.includes('/deckimg/')){ e.respondWith(saved(IMG, req)); return; }
   e.respondWith(app(req));
