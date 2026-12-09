@@ -14,8 +14,14 @@ const HDR = /^(Question\s*(Number|No\.?|number)?|Qu|Qn|Q)\.?\s*(Number|No\.?)?$/
 
 /* ---------- reading the source PDFs ---------- */
 function textItems(tc){
-  return tc.items.filter(it => it.str && it.str.trim()).map(it => ({ s: it.str.trim(), x: it.transform[4], y: it.transform[5],
+  const its = tc.items.filter(it => it.str && it.str.trim()).map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width || 0,
     h: Math.hypot(it.transform[2], it.transform[3]) || 10, r: Math.abs(it.transform[1]) > Math.abs(it.transform[0]) }));
+  /* glue pieces of one word back together ("1" "5" "(a)" -> "15(a)") */
+  its.sort((a, b) => (b.y - a.y) || (a.x - b.x)); const m = [];
+  for (const it of its){ const l = m[m.length - 1];
+    if (l && !l.r && !it.r && Math.abs(l.y - it.y) < 2 && it.x >= l.x && it.x - (l.x + l.w) < 2.5){ l.s += it.s; l.w = it.x + it.w - l.x; } else m.push({ ...it }); }
+  m.forEach(x => x.s = x.s.trim());
+  return m.filter(x => x.s);
 }
 function makeSrc(url, buf){
   return { url, buf, pj: null, pl: null, pages: new Map(), n: 0 };
