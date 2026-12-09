@@ -185,7 +185,7 @@ export async function buildPack(spec, opts = {}){
     let g1, g2; try { g1 = await qGeo(S, a); g2 = r.items.length > 1 ? await qGeo(S, z) : g1; } catch(e){ g1 = g2 = { sp: a.p, top: null, ep: a.p, bottom: null }; }
     if (g1.top === null || g2.bottom === null) diag.push('Q' + a.q + (g1.top === null ? ' no-start' : '') + (g2.bottom === null ? ' no-end' : ''));
     const sp = g1.sp, ep = Math.max(g2.ep, sp), first = segs.length;
-    for (let i = sp; i <= ep; i++) segs.push({ S, i, top: i === sp ? g1.top : null, bottom: i === ep && (ep > sp || g1.top === null || g2.bottom === null || g2.bottom < g1.top) ? g2.bottom : null, tag: label(r, false), note: 'part of another question hidden' });
+    for (let i = sp; i <= ep; i++) segs.push({ S, i, top: i === sp ? g1.top : null, bottom: i === ep && (ep > sp || g1.top === null || g2.bottom === null || g2.bottom < g1.top) ? g2.bottom : null, tag: label(r, false), note: 'part of another question hidden', rid: 'q' + first });
     for (const x of r.items){ x.seg = first; inPdf.push(x); }
     if (r.items.length > 1) for (const x of r.items){ try { const g = await qGeo(S, x); const off = g.sp - sp; if (off >= 0 && off <= ep - sp) x.seg = first + off; } catch(e){} }
   }
@@ -199,38 +199,79 @@ export async function buildPack(spec, opts = {}){
     let g1, g2; try { g1 = await mGeo(S, a); g2 = r.items.length > 1 ? await mGeo(S, z) : g1; } catch(e){ g1 = g2 = { sp: a.mp, top: null, hdr: null, ep: a.mp, cut: null }; }
     if (g1.top === null) diag.push('MS Q' + a.q + ' no-start');
     const sp = g1.sp, ep = Math.max(g2.ep, sp), first = msSegs.length;
-    for (let i = sp; i <= ep; i++){ if (i > S.n) break; msSegs.push({ S, i, top: i === sp ? g1.top : null, hdr: i === sp ? g1.hdr : null, bottom: i === ep && (ep > sp || g1.top === null || g2.cut === null || g2.cut < g1.top) ? g2.cut : null, tag: label(r, true), note: 'other questions hidden', ms: true }); }
+    for (let i = sp; i <= ep; i++){ if (i > S.n) break; msSegs.push({ S, i, top: i === sp ? g1.top : null, hdr: i === sp ? g1.hdr : null, bottom: i === ep && (ep > sp || g1.top === null || g2.cut === null || g2.cut < g1.top) ? g2.cut : null, tag: label(r, true), note: 'other questions hidden', ms: true, rid: 'm' + first }); }
     for (const x of r.items) x.mseg = first;
     if (r.items.length > 1) for (const x of r.items){ try { const g = await mGeo(S, x); const off = g.sp - sp; if (off >= 0 && first + off < msSegs.length) x.mseg = first + off; } catch(e){} }
   }
   inPdf.forEach(x => { if (x.mseg === undefined) x.msOnline = true; });
 
-  /* the same source page used by neighbouring segments (e.g. Q1 and Q3 of one paper) is printed once, showing both */
-  const raw = segs.concat(msSegs.length ? [{ divider: true }] : [], msSegs), all = [], map = [];
-  for (const g of raw){ const l = all[all.length - 1];
-    if (!g.divider){ const P = await page(g.S, g.i), v = P.view; g.v = v; g.rot = P.rot;
-      g.vis = [[g.bottom !== null ? g.bottom : v[1], g.top !== null ? g.top : v[3]]];
-      if (g.top !== null && g.hdr !== null && g.hdr !== undefined && g.hdr > g.top) g.vis.push([g.hdr, v[3]]); }
-    if (l && !l.divider && !g.divider && l.S === g.S && l.i === g.i){ l.vis.push(...g.vis); if (!l.tags.includes(g.tag)) l.tags.push(g.tag); map.push(all.length - 1); continue; }
-    if (!g.divider) g.tags = [g.tag];
-    all.push(g); map.push(all.length - 1);
+  /* layout: a question (or run) that fits inside part of one page is cut out and stacked with the next ones on a shared page,
+     so short questions and mark-scheme rows don't each take a whole sheet. Longer ones keep their full pages, with the parts
+     that belong to other questions covered. */
+  const blocks = [];
+  const addSegs = (list, divider) => {
+    if (divider) blocks.push({ divider: true });
+    let k = 0;
+    while (k < list.length){ let j = k; while (j + 1 < list.length && list[j + 1].rid === list[k].rid) j++;
+      const grp = list.slice(k, j + 1);
+      for (const g of grp){ const P = await0(g); g.v = P.view; g.rot = P.rot; }
+      const g = grp[0], v = g.v, lo = g.bottom !== null ? g.bottom : null, hi = g.top !== null ? g.top : null;
+      if (grp.length === 1 && !g.rot && lo !== null && hi !== null && hi - lo > 20 && hi - lo < (v[3] - v[1]) * 0.62){
+        blocks.push({ snip: true, g, lo, hi });
+      } else grp.forEach(x => blocks.push({ page: true, g: x }));
+      k = j + 1; }
+  };
+  const PG = new Map(); for (const g of segs.concat(msSegs)) PG.set(g, await page(g.S, g.i));
+  const await0 = g => PG.get(g);
+  addSegs(segs, false); if (msSegs.length) addSegs(msSegs, true);
+
+  /* whole pages: the same source page used by neighbouring blocks is printed once, showing both */
+  const pagesOut = [];
+  for (const B of blocks){
+    if (B.page){ const g = B.g, l = pagesOut[pagesOut.length - 1];
+      g.vis = [[g.bottom !== null ? g.bottom : g.v[1], g.top !== null ? g.top : g.v[3]]];
+      if (g.top !== null && g.hdr !== null && g.hdr !== undefined && g.hdr > g.top) g.vis.push([g.hdr, g.v[3]]);
+      if (l && l.page && l.g.S === g.S && l.g.i === g.i){ l.g.vis.push(...g.vis); if (!l.tags.includes(g.tag)) l.tags.push(g.tag); g.into = l; continue; }
+      B.tags = [g.tag]; pagesOut.push(B); }
+    else pagesOut.push(B);
   }
   const bySrc = new Map();
-  all.forEach((g, k) => { if (g.divider) return; if (!bySrc.has(g.S)) bySrc.set(g.S, []); bySrc.get(g.S).push(k); });
-  const copied = new Array(all.length);
+  pagesOut.forEach((B, k) => { if (!B.page) return; if (!bySrc.has(B.g.S)) bySrc.set(B.g.S, []); bySrc.get(B.g.S).push(k); });
+  const copied = new Array(pagesOut.length);
   const OCG = new Map(), OFF = new Set();
-  for (const [S, ks] of bySrc){ stop(); const pgs = await out.copyPages(S.pl, ks.map(k => all[k].i - 1)); ks.forEach((k, j) => copied[k] = pgs[j]);
-    const offs = offNames(S); if (!S.pl.catalog.has(L.PDFLib.PDFName.of('OCProperties'))) continue;
-    const acc = new Map(), seen = new Set(); pgs.forEach(pg => collectOCGs(out, pg.node.Resources(), acc, seen));
-    for (const [key, g] of acc){ OCG.set(key, g.ref); const n = g.o.lookup(L.PDFLib.PDFName.of('Name')); if (n && offs.has(n.decodeText ? n.decodeText() : String(n))) OFF.add(key); } }
-  if (OCG.size){ const refs = [...OCG.values()];
-    out.catalog.set(L.PDFLib.PDFName.of('OCProperties'), out.context.obj({ OCGs: refs, D: { Order: refs, OFF: refs.filter(r => OFF.has(r.toString())) } })); }
-  for (let k = 0; k < all.length; k++){ const g = all[k];
-    if (g.divider){ g.at = out.getPageCount() + 1; const div = out.addPage([595.28, 841.89]);
+  const noteOCG = (S, pgs) => { if (!S.pl.catalog.has(L.PDFLib.PDFName.of('OCProperties'))) return; const offs = S._off || (S._off = offNames(S));
+    const acc = new Map(), seen = new Set(); pgs.forEach(pg => collectOCGs(out, pg.node ? pg.node.Resources() : pg, acc, seen));
+    for (const [key, g] of acc){ OCG.set(key, g.ref); const n = g.o.lookup(L.PDFLib.PDFName.of('Name')); if (n && offs.has(n.decodeText ? n.decodeText() : String(n))) OFF.add(key); } };
+  for (const [S, ks] of bySrc){ stop(); const pgs = await out.copyPages(S.pl, ks.map(k => pagesOut[k].g.i - 1)); ks.forEach((k, j) => copied[k] = pgs[j]); noteOCG(S, pgs); }
+
+  /* snippets are embedded as clipped page pieces */
+  const snips = pagesOut.filter(B => B.snip);
+  const bySrc2 = new Map(); snips.forEach(B => { if (!bySrc2.has(B.g.S)) bySrc2.set(B.g.S, []); bySrc2.get(B.g.S).push(B); });
+  for (const [S, list] of bySrc2){ stop();
+    const emb = await out.embedPages(list.map(B => S.pl.getPage(B.g.i - 1)), list.map(B => ({ left: B.g.v[0], bottom: B.lo - 2, right: B.g.v[2], top: B.hi + 2 })));
+    list.forEach((B, j) => B.emb = emb[j]);
+    if (S.pl.catalog.has(L.PDFLib.PDFName.of('OCProperties'))) list.forEach(B => { try { const res = B.emb.ref ? out.context.lookup(B.emb.ref) : null; if (res && res.dict) noteOCG(S, [res.dict.lookup(L.PDFLib.PDFName.of('Resources'))]); } catch(e){} });
+  }
+
+  const W0 = 595.28, H0 = 841.89, TOPM = 34, BOTM = 30, GAP = 14;
+  let flow = null, fy = 0;
+  const newFlow = () => { flow = out.addPage([W0, H0]); fy = H0 - TOPM; flow._tags = []; };
+  for (let k = 0; k < pagesOut.length; k++){ const B = pagesOut[k];
+    if (B.divider){ flow = null; const div = out.addPage([W0, H0]); B.at = out.getPageCount();
       div.drawText('Mark schemes', { x: 56, y: 760, size: 26, font: F.b, color: INK() });
       wrapText('Mark each question yourself, then enter your marks on this pack in IAL Revise so lost marks go to your mistake log and weak topics.', F.r, 11, 480).forEach((l, i) => div.drawText(l, { x: 56, y: 728 - i * 16, size: 11, font: F.r, color: GREY() }));
       continue; }
-    const pg = copied[k]; try { pg.node.delete(L.PDFLib.PDFName.of('Annots')); } catch(e){} out.addPage(pg); g.at = out.getPageCount();
+    if (B.snip){ const g = B.g, w = g.v[2] - g.v[0], h = B.hi - B.lo + 4, sc = Math.min(1, (W0 - 24) / w), hh = h * sc;
+      if (!flow || fy - hh - 12 < BOTM){ if (flow) finishFlow(flow); newFlow(); }
+      flow.drawText(fit(safe(g.tag, F.r), F.r, 7.5, W0 - 60), { x: 30, y: fy - 8, size: 7.5, font: F.r, color: GREY() });
+      fy -= 12;
+      flow.drawPage(B.emb, { x: (W0 - w * sc) / 2, y: fy - hh, width: w * sc, height: hh });
+      fy -= hh + GAP; B.at = out.getPageCount(); g.at = B.at;
+      if (fy - 60 > BOTM) flow.drawLine({ start: { x: 40, y: fy + GAP / 2 }, end: { x: W0 - 40, y: fy + GAP / 2 }, thickness: 0.5, color: LINE(), dashArray: [3, 3] });
+      continue; }
+    flow = null;
+    const g = B.g, pg = copied[k]; try { pg.node.delete(L.PDFLib.PDFName.of('Annots')); } catch(e){}
+    out.addPage(pg); B.at = out.getPageCount(); g.at = B.at;
     try { pg.node.wrapContentStreams(out.context.register(out.context.stream('q')), out.context.register(out.context.stream('Q'))); } catch(e){}
     const v = g.v;
     if (!g.rot){
@@ -239,11 +280,14 @@ export async function buildPack(spec, opts = {}){
       let y = v[1];
       for (const [a, b] of mg){ if (a - y > 1) blank(pg, v, y, a, g.note, F); y = Math.max(y, b); }
       if (v[3] - y > 1) blank(pg, v, y, v[3], mg.length ? g.note : '', F);
-      strip(pg, v, safe(g.tags.join('  |  '), F.r), F);
+      strip(pg, v, safe(B.tags.join('  |  '), F.r), F);
     }
   }
-  segs.forEach((g, k) => { g.at = all[map[k]].at; });
-  msSegs.forEach((g, k) => { g.at = all[map[segs.length + (msSegs.length ? 1 : 0) + k]].at; });
+  function finishFlow(){}
+  segs.forEach(g => { if (g.into) g.at = g.into.at; });
+  msSegs.forEach(g => { if (g.into) g.at = g.into.at; });
+  if (OCG.size){ const refs = [...OCG.values()];
+    out.catalog.set(L.PDFLib.PDFName.of('OCProperties'), out.context.obj({ OCGs: refs, D: { Order: refs, OFF: refs.filter(r => OFF.has(r.toString())) } })); }
   inPdf.forEach(x => { x.pdfPage = segs[x.seg].at; if (x.mseg !== undefined) x.msPage = msSegs[x.mseg].at; });
 
   /* cover and contents, drawn last so the page numbers are known */
