@@ -237,14 +237,15 @@ const COMP_PREP = {
 };
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
-'opho pumac smt im2c nyt hir trinity sthughs immerse cmkl sft munth acsl ccc uwchem ino minds cefc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
+'smt nyt hir trinity sthughs immerse cmkl sft munth acsl ccc uwchem ino minds cefc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
 'mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
 'wdsc butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
 'amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
-'bpho vex rsi visionaries pbowl c3l6 yis iymc ssp'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
+'vex c3l6 iymc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
 'mlh ukmt ukcho usaco wtw euth timo asc hcbc iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
 'yygs posn bbo spaceapps hmmt purple pico earth genius'.split(' ').forEach(id => COMP_CK[id] = '2026-12-07');
 'conrad diamond ocean bennington hmun himcm blueocean lsesu'.split(' ').forEach(id => COMP_CK[id] = '2026-12-08');
+'bpho rsi ssp visionaries pbowl yis opho pumac im2c'.split(' ').forEach(id => COMP_CK[id] = '2026-12-09');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
