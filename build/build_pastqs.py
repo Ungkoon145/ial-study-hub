@@ -3,7 +3,7 @@
 Each file: '## <session>' then lines 'Q<n>|p<page>|<marks>|<topic idx,...>'. Checks marks add up per paper."""
 import json, glob, os, re, sys
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/ial-study-hub/pastqs.js'
-TOTAL = {'WBI11': 80, 'WBI12': 80, 'WBI14': 90, 'WBI15': 90, 'WCH11': 80, 'WCH12': 80, 'WCH14': 90, 'WCH15': 90, 'WPH11': 80, 'WPH12': 80, 'WPH14': 90, 'WPH15': 90}
+TOTAL = {'WBI11': 80, 'WBI12': 80, 'WBI14': 90, 'WBI15': 90, 'WCH11': 80, 'WCH12': 80, 'WCH14': 90, 'WCH15': 90, 'WPH11': 80, 'WPH12': 80, 'WPH14': 90, 'WPH15': 90, **{u: 75 for u in ['WMA11','WMA12','WMA13','WMA14','WME01','WME02','WME03','WST01','WST02','WST03','WFM01','WFM02','WFM03','WDM11']}}
 data, warn = {}, []
 for f in sorted(glob.glob('/home/claude/pq/*.txt')):
     u = os.path.basename(f)[:-4]; cur = None; papers = {}
