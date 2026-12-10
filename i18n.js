@@ -620,3 +620,5 @@ Object.assign(TH, {"No tasks. Add one here, or set deadlines in Plan.": "ยั�
 Object.assign(TH, {"This week, exams, grades": "สัปดาห์นี้ การสอบ เกรด"});
 
 Object.assign(TH, {"My units": "ยูนิตของฉัน", "One page per unit: topics, notes, flashcards, practice, past papers and mistakes.": "หนึ่งหน้าต่อหนึ่งยูนิต: หัวข้อ โน้ต แฟลชการ์ด แบบฝึก ข้อสอบเก่า และข้อผิด", "Your week, your exams and your grades.": "สัปดาห์ของคุณ การสอบ และเกรด", "Profile, friends and study rooms, competitions, uni prep, music and settings.": "โปรไฟล์ เพื่อนและห้องอ่านหนังสือ การแข่งขัน เตรียมเข้ามหาวิทยาลัย เพลง และการตั้งค่า", "What to do next, a focus timer, your exam countdown and tasks.": "ทำอะไรต่อ ตัวจับเวลา นับถอยหลังวันสอบ และงานที่ต้องทำ", "Me": "ฉัน"});
+
+Object.assign(TH, {"Nothing was removed and your progress is unchanged.": "ไม่มีอะไรถูกลบ และความคืบหน้าของคุณยังเหมือนเดิม"});
