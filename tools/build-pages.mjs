@@ -69,7 +69,7 @@ header{background:var(--navy);color:#fff}
 .bar{max-width:980px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-size:1.15rem;letter-spacing:.02em}
 .brand b{border:1px solid var(--brass);color:var(--brass);border-radius:6px;padding:1px 6px;font-size:.8rem;font-weight:500}
-.brand span{color:var(--brass)}
+.brand>span>span{color:var(--brass)}
 .bar .lang{margin-left:auto;color:#dfe4ee;font-size:.95rem}.bar .lang a{color:#fff}
 main{max-width:980px;margin:0 auto;padding:18px 18px 48px}
 nav.crumbs{font-size:.9rem;color:var(--muted)}nav.crumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}nav.crumbs li+li::before{content:"›";margin-right:6px}
@@ -125,7 +125,7 @@ function page({ th, rel, title, desc, h1, crumbs, body, alt, ld }){
 </head>
 <body>
 <a class="skip" href="#main">${L.skip}</a>
-<header><div class="bar"><a class="brand" href="${up}${th ? '?lang=th' : ''}"><b>IAL</b><span>Revise</span></a><span class="lang"><a href="${up}${alt}" hreflang="${L.otherLang}" lang="${L.otherLang}">${L.other}</a></span></div></header>
+<header><div class="bar"><a class="brand" href="${up}${th ? '?lang=th' : ''}"><img src="${up}icons/logo.svg" width="28" height="28" alt="" style="border-radius:7px"><span><span>IAL</span> Revise</span></a><span class="lang"><a href="${up}${alt}" hreflang="${L.otherLang}" lang="${L.otherLang}">${L.other}</a></span></div></header>
 <main id="main">
 <nav class="crumbs" aria-label="${th ? 'ตำแหน่งของหน้า' : 'Breadcrumb'}"><ol>${crumbs.map((c, i) => '<li>' + (i < crumbs.length - 1 ? '<a href="' + up + c[1] + '">' + esc(c[0]) + '</a>' : '<span aria-current="page">' + esc(c[0]) + '</span>') + '</li>').join('')}</ol></nav>
 <h1>${h1}</h1>
