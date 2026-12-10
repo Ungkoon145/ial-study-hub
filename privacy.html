@@ -4,49 +4,112 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Privacy · IAL Revise</title>
+<meta name="robots" content="index,follow">
 <style>
-body{font-family:"Gill Sans","Gill Sans MT","Gill Sans Nova",Calibri,"Trebuchet MS","TH SarabunPSK","TH Sarabun PSK",Sarabun,"Leelawadee UI",Thonburi,sans-serif;max-width:680px;margin:0 auto;padding:28px 20px 60px;line-height:1.6;color:#1d2433;background:#f6f4ef}
-h1{font-size:1.8rem;margin:0 0 4px}h2{font-size:1.15rem;margin:28px 0 6px}a{color:#19325c}.muted{color:#5d6576}
+@font-face{font-family:"IAL Body";font-weight:400;font-display:swap;src:url(fonts/atkinson-next-latin-400.woff2) format("woff2")}
+@font-face{font-family:"IAL Body";font-weight:700;font-display:swap;src:url(fonts/atkinson-next-latin-700.woff2) format("woff2")}
+@font-face{font-family:"IAL Thai";font-weight:400;font-display:swap;src:local("TH SarabunPSK"),local("TH Sarabun PSK"),url(fonts/sarabun-thai-400-normal.woff2) format("woff2");unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:"IAL Thai";font-weight:700;font-display:swap;src:local("TH SarabunPSK Bold"),local("TH Sarabun PSK Bold"),url(fonts/sarabun-thai-700-normal.woff2) format("woff2");unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
+:root{--ink:#1d2433;--navy:#101a2e;--brass:#9a7a3f;--line:#e3ded3}
+*{box-sizing:border-box}
+body{font-family:"IAL Thai","IAL Body",sans-serif;max-width:700px;margin:0 auto;padding:0 20px 64px;line-height:1.65;color:var(--ink);background:#faf8f4;font-size:17px}
+:lang(th) body,body:lang(th){font-size:19px;line-height:1.7}
+header{background:var(--navy);color:#f4efe4;margin:0 -20px 28px;padding:22px 20px 26px}
+header a{color:#e6d3a8}
+.logo{display:inline-block;border:1.5px solid #c9a96e;border-radius:6px;padding:1px 6px;margin-right:6px;font-size:.8em;color:#c9a96e}
+h1,h2,.brand{font-family:"Gill Sans","Gill Sans MT","Gill Sans Nova","IAL Thai","IAL Body",sans-serif;font-weight:600}
+.brand{color:#e6d3a8;font-size:1.2rem;margin:14px 0 8px}
+h1{font-size:2rem;margin:0;color:#fff;line-height:1.2}
+h2{font-size:1.2rem;margin:34px 0 6px;padding-top:14px;border-top:1px solid var(--line)}
+a{color:#19325c}.muted{color:#5d6576}
+.short{background:#fff;border:1px solid var(--line);border-left:4px solid #c9a96e;border-radius:8px;padding:12px 18px;margin:0 0 8px}
+.short ul{margin:6px 0;padding-left:20px}
+table{border-collapse:collapse;width:100%;font-size:.95em}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}th{font-weight:700}
+li{margin:3px 0}
 </style>
 </head>
 <body>
-<p><a href="./">← Back to IAL Revise</a></p>
+<header>
+<p style="margin:0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><a href="./">← Back to IAL Revise</a><a href="th/privacy.html" lang="th">ภาษาไทย</a></p>
+<div class="brand"><span class="logo">IAL</span>Revise</div>
 <h1>Privacy</h1>
-<p class="muted">Last updated 19 November 2026</p>
+<p class="muted" style="color:#c9cfdb;margin:6px 0 0">Last updated 10 December 2026</p>
+</header>
 
-<p>IAL Revise is a free, independent revision site for Pearson Edexcel International A Level students. It is not affiliated with or endorsed by Pearson or Physics &amp; Maths Tutor. Pearson and Edexcel are trademarks of Pearson Education Ltd. Credits and licences for the material it shows are listed in Settings, under Credits and licences. This page explains what we store and why, in plain words.</p>
+<div class="short"><b>The short version</b>
+<ul>
+<li>You can use IAL Revise without an account. Then everything stays in your own browser.</li>
+<li>If you sign in, your progress is saved so it follows you between devices. Only you can read it.</li>
+<li>No adverts, no tracking, no selling or sharing your data. The site is free.</li>
+<li>Friends, study rooms, Classroom and Tell us are all things you choose to use. Each one is explained below.</li>
+<li>You can download or delete your data at any time.</li>
+</ul></div>
+
+<p>IAL Revise is a free, independent revision site for Pearson Edexcel International A Level students. It is run by one person in Thailand (called “the site owner” below), not by a company. It is not affiliated with or endorsed by Pearson, Physics &amp; Maths Tutor or PaperLords. Pearson and Edexcel are trademarks of Pearson Education Ltd. Credits and licences are listed in the app under Me → Settings → Credits and licences.</p>
 
 <h2>Using the site without an account</h2>
-<p>Everything you do (your subjects, marks, flashcards, mistakes, notes and profile) is saved only in your own browser on your own device. We cannot see it.</p>
+<p>Your subjects, marks, flashcards, mistakes, notes, plans and profile are saved only in your own browser on your own device. The site owner cannot see them. Clearing your browser data deletes them, so use <b>Download backup file</b> (Me → Settings) if you want a copy.</p>
 
 <h2>If you sign in</h2>
-<p>You can sign in with Google, with Microsoft, with an email and password, or with a sign-in link sent to your email. We store the following in our database (Google Firebase) so your progress can follow you between devices:</p>
+<p>You can sign in with Google, Microsoft, an email and password, or a sign-in link sent to your email. So that your progress can follow you between devices, we store in our database (Google Firebase):</p>
 <ul>
-<li>your email address, your name and a user ID</li>
-<li>your study progress and your profile (name, school, year, subjects, photo if you add one)</li>
+<li>your email address, name and a user ID</li>
+<li>your study progress and your profile (name, school, year, subjects, and a photo if you add one)</li>
 </ul>
-<p><b>Passwords</b> are handled entirely by Google Firebase Authentication, which stores them in a scrambled (hashed) form. IAL Revise never sees or stores your password. Emails for verifying your address, resetting your password or signing in come from Firebase on our behalf, and are only sent when you ask for them.</p>
-<p>We use this only to run the site for you. We do not sell it, show adverts, or share it with anyone. Only you can read your progress: our database rules block everyone else.</p>
+<p>Only you can read your progress. The database rules block everyone else, including other students. <b>Passwords</b> are handled entirely by Google Firebase, which stores them scrambled. IAL Revise never sees your password. Emails to verify your address, reset your password or sign in come from Firebase and are only sent when you ask.</p>
+
+<h2>Friends (only if you turn it on)</h2>
+<p>Your profile is locked separately for each friend you add, so only they can read it. Other users and the site owner cannot. Your marks, mistakes and notes are never shared. Turning Friends off removes your profile from the database.</p>
+
+<h2>Study rooms (only when you join one)</h2>
+<p>People in the same room see a display name, your focus timer, your subject, your minutes studied today and any reaction you send. In public rooms this is your first name and last initial, and anyone signed in can see it. Public rooms never show video. When you leave a room, your entry is removed.</p>
+<p><b>Camera rooms</b> can only be joined with the room’s code. Your camera stays off until you turn it on. Video goes directly between the browsers in the room. It is not stored, and the site owner cannot see it. As with any direct video call, other people in the room can see your internet (IP) address. There is no microphone and no chat. Other people could still take a screenshot, so only show what you are happy to share.</p>
+<p><b>Camera safety check.</b> In camera rooms, a small program on <i>your own device</i> looks at the videos on your screen about every 1.5 seconds to spot nudity. No picture is saved or sent anywhere. It is strict on purpose, so it can make mistakes. If it flags someone else’s video, that video is hidden on your screen (you can show it again). If it flags your own video, your camera turns off.</p>
+<p><b>Safety reports.</b> When the check flags a video, or someone taps Report, a report is saved. It contains only: the display name and user ID of the person reported, the room code, the room owner’s user ID, the user ID of the person whose device sent it, the reason and the time. Never a picture. The room owner can see reports about their room, and the site owner gets a copy by email (through a private Google Form) so they can act quickly. Reports are kept for up to 90 days and then deleted.</p>
+
+<h2>Classroom (only in classes you join)</h2>
+<p>A class is private to its members. When you ask to join, the class owner sees your name and decides whether to let you in. Members see each other’s names, points, streaks and the class leaderboard. The owner and helpers can remove members. If you report a question, the owner and helpers see your name and note. Totals of how a question was answered are anonymous. Leaving a class removes your score and your place in it.</p>
+
+<h2>Topic PDFs</h2>
+<p>When you make a topic PDF, it is built on your own device from past papers downloaded from Physics &amp; Maths Tutor’s website. The finished PDF is not uploaded anywhere. A pack you save is kept with your progress. A pack link you share contains only your choices (subjects, topics and years), not the PDF. Topic PDFs are for your own revision, so please don’t share or upload them.</p>
+
+<h2>Tell us</h2>
+<p>The Tell us button (in Me) sends your message to a private Google Form that only the site owner can read. It sends exactly what you see in the box: the type of message, your words, how much it is getting in the way, the page and device (only if you tick that box) and your email (only if you type one, so you can get a reply). Never your marks, mistakes, notes or name.</p>
 
 <h2>Weekly summary for a parent</h2>
-<p>This is off unless you turn it on in Settings. When it is on, the site writes a short summary of your week (study time, numbers of reviews, papers and mistakes, exams coming up, and, only if you tick them, your average score and predicted grades). You see it first. It is only sent if you choose to send it yourself, by email, LINE, your phone’s share menu or copy and paste. The site never sends it for you, and it never contains your mistakes, notes or answers.</p>
-<h2>Friends</h2>
-<p>Friends is off unless you turn it on. When it is on, your profile is encrypted separately for each friend you add, so only those friends can read it. Other users, and we as the site owner, cannot. Your marks, mistakes and notes are never shared. Turning Friends off removes your profile from the database.</p>
+<p>This is off unless you turn it on. The site writes a short summary of your week and you see it first. It is only sent if you send it yourself (email, LINE, your phone’s share menu or copy and paste). It never contains your mistakes, notes or answers.</p>
 
-<h2>Study rooms</h2>
-<p>Study rooms are only used when you join one. While you are in a room, the other people in it see a display name, your focus timer, your subject, your minutes studied today and any reaction you send. In public rooms this is your first name and last initial, and anyone signed in can see it. Public rooms never show video.</p>
-<p>Camera rooms can only be joined with the room's code. Your camera stays off until you turn it on, and turns off when you leave the room page. Video goes directly between the browsers of the people in the room; it does not pass through or get stored on our database, and we cannot see it. Only the connection set-up passes through the database. As with any direct video call, the other people in a camera room can see your internet (IP) address. There is no microphone and no chat. Other people can still take screenshots, so only show what you are happy to share. When you leave a room, your entry is removed.</p>
+<h2>Where your data is kept</h2>
+<p>The website itself is served by GitHub Pages. Like any web host, GitHub sees your internet address when you load a page. Accounts, progress, friends, rooms, classes and reports are stored with Google Firebase. Tell us messages and safety report copies are stored in Google Forms in the site owner’s Google account. These are Google and GitHub servers, which may be outside Thailand. The site uses no advertising or analytics tools and no tracking cookies.</p>
 
-<h2>Deleting your data</h2>
-<p>Go to Settings → Account → <b>Delete account</b>. This permanently removes your account and everything stored with it. Signing out removes your progress from that browser but keeps it in your account.</p>
+<h2>How long we keep it</h2>
+<table>
+<tr><th>What</th><th>Kept until</th></tr>
+<tr><td>Your account, progress and profile</td><td>You delete your account</td></tr>
+<tr><td>Your friend profile</td><td>You turn Friends off or delete your account</td></tr>
+<tr><td>Your place in a study room</td><td>You leave the room</td></tr>
+<tr><td>Your place and score in a class</td><td>You leave the class, the owner removes you, or you delete your account</td></tr>
+<tr><td>Safety reports</td><td>Up to 90 days</td></tr>
+<tr><td>Tell us messages</td><td>Until the site owner has dealt with them, then deleted</td></tr>
+</table>
 
-<h2>Under 18?</h2>
-<p>Many of our users are school students. If you are under the age where your country's law needs a parent's consent to use online services, please ask a parent or guardian before signing in. You can always use the site without an account.</p>
+<h2>Your rights</h2>
+<ul>
+<li><b>See and copy your data:</b> Me → Settings → Download backup file.</li>
+<li><b>Correct it:</b> edit your profile, subjects and progress in the app.</li>
+<li><b>Delete it:</b> Me → Settings → Account → Delete account. This removes your account, progress, profile, friends and class places on every device. If you own a class, delete the class first.</li>
+<li><b>Stop a feature:</b> turn off Friends or the weekly summary, leave a room or a class, or sign out.</li>
+<li><b>Ask about anything else</b> (for example a report about you) using Tell us. You can also complain to Thailand’s Personal Data Protection Committee (PDPC).</li>
+</ul>
+
+<h2>If you are under 20</h2>
+<p>Under Thai law, people under 20 are minors, and most people using IAL Revise are school students. You can always use the site without an account. Before you sign in, please make sure a parent or guardian knows you use IAL Revise. The sign-in page asks you to confirm this.</p>
 
 <h2>Links to other sites</h2>
-<p>Past papers, mark schemes and notes open on Pearson's and Physics &amp; Maths Tutor's own websites, which have their own privacy policies.</p>
+<p>Past papers, mark schemes and notes open on Pearson’s, Physics &amp; Maths Tutor’s or PaperLords’ own websites, which have their own privacy policies. Links marked “Unofficial copy” go to PaperLords, used only when Pearson’s own site doesn’t have that paper.</p>
 
-<h2>Questions</h2>
-<p>Contact the site owner through the GitHub page for this site: <a href="https://github.com/Ungkoon145/ial-study-hub" target="_blank" rel="noopener">github.com/Ungkoon145/ial-study-hub</a>.</p>
+<h2>Contact</h2>
+<p>Use the <b>Tell us</b> button in Me. If you can’t use the app, open an issue on the site’s GitHub page: <a href="https://github.com/Ungkoon145/ial-study-hub" target="_blank" rel="noopener">github.com/Ungkoon145/ial-study-hub</a>. If this page changes, the date at the top changes too.</p>
+
 </body>
 </html>

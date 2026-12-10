@@ -333,6 +333,8 @@ export async function buildPack(spec, opts = {}){
     if (x.msOnline && x.ms) addLink(out, pg, cols[5][0], cy - 3, 40, 13, x.mp ? x.ms + '#page=' + x.mp : x.ms);
     y -= rowH; onPage++;
   }
+  { const note = 'For your own revision. Please don’t share or upload this PDF. Questions and mark schemes © Pearson Education Ltd.';
+    const nw = F.r.widthOfTextAtSize(safe(note, F.r), 8); pages[0].drawText(safe(note, F.r), { x: (W - nw) / 2, y: 22, size: 8, font: F.r, color: GREY() }); }
   if (online.length){
     pg = pages[coverPages - 1]; y = H - M;
     pg.drawText('Not included: open these online', { x: M, y: y - 16, size: 15, font: F.b, color: INK() }); y -= 30;

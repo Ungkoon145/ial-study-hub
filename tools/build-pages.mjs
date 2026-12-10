@@ -34,7 +34,7 @@ const subjUrl = (s, th) => (th ? 'th/' : '') + 'past-papers/' + SLUG[s.id] + '/'
 const hubUrl = th => (th ? 'th/' : '') + 'past-papers/';
 function seriesKey(sr){ const y = +(sr.match(/\d{4}/) || [0])[0], m = MONTH_N[(sr.match(/^[A-Za-z]+/) || [''])[0]] || 0, v = (sr.match(/· (\w+)$/) || ['', ''])[1]; return [y * 100 + m, v]; }
 function seriesTh(sr){ return sr.replace(/^Specimen/, 'ข้อสอบตัวอย่าง').replace(/^(January|May|June|October|November)/, m => TH_MONTH[m]); }
-function hostOf(url){ try { const h = new URL(url).host; return /physicsandmathstutor/.test(h) ? 'PMT' : /pearson/.test(h) ? 'Pearson' : /paperlords/.test(h) ? 'PaperLords (unofficial copy)' : h; } catch(e){ return ''; } }
+function hostOf(url){ try { const h = new URL(url).host; return /physicsandmathstutor/.test(h) ? 'PMT' : /pearson/.test(h) ? 'Pearson' : /paperlords/.test(h) ? 'PaperLords' : h; } catch(e){ return ''; } }
 function rows(u){
   const er = (PAPER_ER && PAPER_ER[u.c]) || {};
   return (PAPERS[u.c] || []).map(([sr, qp, ms]) => ({ sr, qp, ms, er: er[sr] || '' }))

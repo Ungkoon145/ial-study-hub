@@ -1583,7 +1583,23 @@ async function rmsReport(uid, why, kind){
   const key = uid + '|' + why; if (RMS.reported[key] && Date.now() - RMS.reported[key] < 10 * 60000) return;
   RMS.reported[key] = Date.now();
   const r = RM.room; if (!r) return;
-  try { await rmDb().report({ room: RM.rid, owner: r.owner, who: uid, by: rmUid(), why, kind, at: Date.now(), name: String((r.m[uid] || {}).n || '').slice(0, 40) }); } catch(e){}
+  const name = String((r.m[uid] || {}).n || '').slice(0, 40), at = Date.now();
+  const doc = { room: RM.rid, owner: r.owner, who: uid, by: rmUid(), why, kind, at, name };
+  try { await rmDb().report(Object.assign({ exp: FB.F.Timestamp.fromMillis(at + RMS_KEEP) }, doc)); }
+  catch(e){ try { await rmDb().report(doc); } catch(e2){} } /* older database rules without 'exp' */
+  rmsAlert({ why, kind, name, who: uid, room: RM.rid, owner: r.owner, by: rmUid(), at });
+}
+/* Also email the site owner: a private Google Form (owner-only, "email me for new responses" on). Same facts, never a picture.
+   Reports in the database delete themselves after 90 days (Firestore TTL on the exp field). */
+const RMS_KEEP = 90 * 864e5;
+const RMS_FORM = '1FAIpQLSe67t8dQhbt5EwPD55DUxZ2pZotF9Jx5n0czOE7Nsy0KiDAOw', RMS_E = { what: '998825764', details: '389685540' };
+function rmsAlert(d){
+  const why = { 'auto-nudity': 'Camera check hid a video (possible nudity)', nudity: 'Nudity or sexual content', bully: 'Bullying or harassment', danger: 'Something dangerous or illegal', other: 'Something else' }[d.why] || d.why;
+  const when = new Date(d.at).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) + ' (Bangkok)';
+  const details = ['Reported person: ' + (d.name || '(no name)') + ' · user ' + d.who, 'Room: ' + String(d.room).slice(0, 4) + ' ' + String(d.room).slice(4) + ' · room owner ' + d.owner,
+    (d.kind === 'auto' ? 'Sent automatically by the camera check on user ' : 'Reported by user ') + d.by, 'When: ' + when].join('\n');
+  const fd = new URLSearchParams(); fd.append('entry.' + RMS_E.what, (d.kind === 'auto' ? '[Automatic] ' : '[Student report] ') + why); fd.append('entry.' + RMS_E.details, details);
+  try { fetch('https://docs.google.com/forms/d/e/' + RMS_FORM + '/formResponse', { method: 'POST', mode: 'no-cors', body: fd }).catch(() => {}); } catch(e){}
 }
 const RM_REPORT_WHY = [['nudity', 'Nudity or sexual content'], ['bully', 'Bullying or harassment'], ['danger', 'Something dangerous or illegal'], ['other', 'Something else']];
 function rmReportCard(){
