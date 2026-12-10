@@ -624,3 +624,5 @@ Object.assign(TH, {"My units": "ยูนิตของฉัน", "One page pe
 Object.assign(TH, {"Nothing was removed and your progress is unchanged.": "ไม่มีอะไรถูกลบ และความคืบหน้าของคุณยังเหมือนเดิม"});
 
 Object.assign(TH, {"Getting the PDF tools ready":"กำลังเตรียมเครื่องมือ PDF","Downloading papers":"กำลังดาวน์โหลดข้อสอบ","Finding each question":"กำลังหาแต่ละข้อ","Adding the mark schemes":"กำลังใส่เกณฑ์การให้คะแนน","Writing the contents page":"กำลังเขียนหน้าสารบัญ","Saving the PDF":"กำลังบันทึก PDF","Making your PDF":"กำลังสร้าง PDF","Keep this page open. Everything happens on your device.":"เปิดหน้านี้ไว้ ทุกอย่างทำบนอุปกรณ์ของคุณ"});
+
+Object.assign(TH, {"That email doesn’t look right. Fix it or leave it blank.":"อีเมลดูไม่ถูกต้อง แก้ไขหรือเว้นว่างไว้","What happened, and what did you expect?":"เกิดอะไรขึ้น และคุณคาดว่าจะเป็นอย่างไร","What were you looking for?":"คุณกำลังหาอะไรอยู่","What would make revising easier?":"อะไรจะช่วยให้ทบทวนง่ายขึ้น","Tell us anything":"บอกเราได้ทุกเรื่อง"});
