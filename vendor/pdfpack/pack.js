@@ -1,6 +1,6 @@
 /* IAL Revise: topic PDF packs.
    Builds one PDF in the student's own browser from the official question papers and mark schemes:
-   a cover with contents, each chosen question (the parts of the page that belong to other questions are covered in white),
+   a cover with contents, each chosen question cut out along its own lines (inside the paper's answer box) and stacked on A4 pages,
    then the mark-scheme rows for the same questions. Nothing is uploaded or stored on a server.
    Libraries: pdf-lib (MIT), @pdf-lib/fontkit (MIT), PDF.js (Apache 2.0); font: Atkinson Hyperlegible Next (OFL). */
 
@@ -9,6 +9,7 @@ export function setLibs(libs){ L = libs; }
 
 const PAD = 5;
 const GREY = () => L.PDFLib.rgb(0.42, 0.42, 0.45), INK = () => L.PDFLib.rgb(0.1, 0.1, 0.12), WHITE = () => L.PDFLib.rgb(1, 1, 1), LINE = () => L.PDFLib.rgb(0.82, 0.82, 0.85);
+const NAVY = () => L.PDFLib.rgb(0.063, 0.102, 0.18), GOLD = () => L.PDFLib.rgb(0.788, 0.663, 0.431), SOFT = () => L.PDFLib.rgb(0.79, 0.81, 0.86), BROWN = () => L.PDFLib.rgb(0.45, 0.33, 0.12), LINK = () => L.PDFLib.rgb(0.094, 0.373, 0.647), BOXL = () => L.PDFLib.rgb(0.55, 0.56, 0.6);
 const LBL = /^\*?\s*(\d{1,2})\s*\.?\s*(?:\(|$|[a-h](?:[ivx]+)?(?![a-z])|\s[a-h]\s*$)/;
 const HDR = /^(Question\s*(Number|No\.?|number)?|Qu|Qn|Q)\.?\s*(Number|No\.?)?$/i;
 
@@ -34,6 +35,27 @@ function page(S, i){
   if (i < 1 || i > S.n) return Promise.resolve(null);
   if (!S.pages.has(i)) S.pages.set(i, (async () => { const p = await S.pj.getPage(i); const tc = await p.getTextContent(); return { i, items: textItems(tc), view: p.view, rot: p.rotate || 0, pj: p }; })());
   return S.pages.get(i);
+}
+
+/* the paper's own answer box: the biggest drawn rectangle on the page, in page coordinates (pdf.js gives each path's
+   extent; the page's transforms are followed). The hatched side strips and edge marks sit just outside it. */
+function boxOf(S, i){
+  S._box = S._box || new Map(); if (S._box.has(i)) return S._box.get(i);
+  const pr = (async () => { try {
+    const P = await page(S, i); if (!P || P.rot) return null; const v = P.view, pw = v[2] - v[0], phh = v[3] - v[1], O = L.pdfjs.OPS;
+    const ol = await P.pj.getOperatorList(); let m = [1, 0, 0, 1, 0, 0]; const st = []; let best = null;
+    const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+    for (let k = 0; k < ol.fnArray.length; k++){ const f = ol.fnArray[k], a = ol.argsArray[k];
+      if (f === O.save) st.push(m.slice()); else if (f === O.restore) m = st.pop() || [1, 0, 0, 1, 0, 0];
+      else if (f === O.transform) m = mul(m, a);
+      else if (f === O.paintFormXObjectBegin){ st.push(m.slice()); if (a && a[0]) m = mul(m, a[0]); }
+      else if (f === O.paintFormXObjectEnd) m = st.pop() || m;
+      else if (f === O.constructPath && a && a[2]){ const q = a[2], c = [[q[0], q[2]], [q[1], q[3]], [q[0], q[3]], [q[1], q[2]]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+        const xs = c.map(z => z[0]), ys = c.map(z => z[1]), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], bw = b[2] - b[0], bh = b[3] - b[1];
+        if (bw > pw * 0.6 && bh > phh * 0.5 && bw < pw * 0.97 && b[0] >= v[0] - 1 && b[2] <= v[2] + 1 && b[1] >= v[1] - 1 && b[3] <= v[3] + 1 && (!best || bw * bh > (best[2] - best[0]) * (best[3] - best[1]))) best = b; } }
+    return best;
+  } catch(e){ return null; } })();
+  S._box.set(i, pr); return pr;
 }
 
 /* ---------- where a question starts and ends in the question paper ---------- */
@@ -180,7 +202,8 @@ export async function buildPack(spec, opts = {}){
   for (const x of items){ const r = runs[runs.length - 1], l = r && r.items[r.items.length - 1];
     if (l && l.qp === x.qp && x.q === l.q + 1 && SRC.get(x.qp)) r.items.push(x); else runs.push({ items: [x] }); }
   const label = (r, ms) => { const a = r.items[0], z = r.items[r.items.length - 1], m = r.items.reduce((s, x) => s + x.m, 0);
-    return (ms ? 'Mark scheme · ' : '') + a.u + ' · ' + a.ses + ' · ' + (r.items.length > 1 ? 'Questions ' + a.q + '–' + z.q : 'Question ' + a.q) + (ms ? '' : ' · ' + m + ' mark' + (m === 1 ? '' : 's')); };
+    const ses = String(a.ses).replace(/^(January|June|October|November|May)\b/, w => w.slice(0, 3));
+    return (ms ? 'Mark scheme · ' : '') + ses + ' · ' + (r.items.length > 1 ? 'Q' + a.q + '–' + z.q : 'Q' + a.q) + (ms ? '' : ' · ' + m + ' mark' + (m === 1 ? '' : 's')); };
 
   /* work out every page segment first, then copy each source's pages in one go so fonts and images are shared */
   const segs = [], inPdf = [], online = [], diag = [];
@@ -210,152 +233,191 @@ export async function buildPack(spec, opts = {}){
     if (r.items.length > 1) for (const x of r.items){ try { const g = await mGeo(S, x); const off = g.sp - sp; if (off >= 0 && first + off < msSegs.length) x.mseg = first + off; } catch(e){} }
   }
   inPdf.forEach(x => { if (x.mseg === undefined) x.msOnline = true; });
+  const sesS = x => String(x.ses).replace(/^(January|June|October|November|May)\b/, w => w.slice(0, 3));
+  const relabel = (list, key, ms) => { let last = null; list.forEach((g, k) => { const qs = inPdf.filter(x => x[key] === k);
+    if (qs.length){ const a = qs[0], z = qs[qs.length - 1], m = qs.reduce((t, x) => t + x.m, 0); last = z;
+      g.tag = (ms ? 'Mark scheme · ' : '') + sesS(a) + ' · ' + (qs.length > 1 ? 'Q' + a.q + '–' + z.q : 'Q' + a.q) + (ms ? '' : ' · ' + m + ' mark' + (m === 1 ? '' : 's')); }
+    else if (last && g.S === (list[k - 1] || {}).S) g.tag = (ms ? 'Mark scheme · ' : '') + sesS(last) + ' · Q' + last.q + ' continued'; }); };
+  relabel(segs, 'seg', false); relabel(msSegs, 'mseg', true);
 
-  /* layout: a question (or run) that fits inside part of one page is cut out and stacked with the next ones on a shared page,
-     so short questions and mark-scheme rows don't each take a whole sheet. Longer ones keep their full pages, with the parts
-     that belong to other questions covered. */
-  const blocks = [];
-  const addSegs = (list, divider) => {
-    if (divider) blocks.push({ divider: true });
-    let k = 0;
-    while (k < list.length){ let j = k; while (j + 1 < list.length && list[j + 1].rid === list[k].rid) j++;
-      const grp = list.slice(k, j + 1);
-      for (const g of grp){ const P = await0(g); g.v = P.view; g.rot = P.rot; }
-      const g = grp[0], v = g.v, lo = g.bottom !== null ? g.bottom : null, hi = g.top !== null ? g.top : null;
-      if (grp.length === 1 && !g.rot && lo !== null && hi !== null && hi - lo > 20 && hi - lo < (v[3] - v[1]) * 0.62){
-        blocks.push({ snip: true, g, lo, hi });
-      } else grp.forEach(x => blocks.push({ page: true, g: x }));
-      k = j + 1; }
-  };
+  /* layout: every question is cut out along its own lines and stacked down A4 pages. On question papers the cut is made just
+     inside the paper's answer box, so the side strips and edge marks fall away, and a fresh closed box is drawn round it. */
+  const W = 595.28, H = 841.89, SIDE = 20, TOPY = H - 30, BOTY = 30, LAB = 13, GAP = 14, PADH = 6, PADV = 6;
+  const { PDFName, PDFString, PDFHexString, PDFNull, PDFNumber, degrees } = L.PDFLib;
   const PG = new Map(); for (const g of segs.concat(msSegs)) PG.set(g, await page(g.S, g.i));
-  const await0 = g => PG.get(g);
-  addSegs(segs, false); if (msSegs.length) addSegs(msSegs, true);
-
-  /* whole pages: the same source page used by neighbouring blocks is printed once, showing both */
-  const pagesOut = [];
-  for (const B of blocks){
-    if (B.page){ const g = B.g, l = pagesOut[pagesOut.length - 1];
-      g.vis = [[g.bottom !== null ? g.bottom : g.v[1], g.top !== null ? g.top : g.v[3]]];
-      if (g.top !== null && g.hdr !== null && g.hdr !== undefined && g.hdr > g.top) g.vis.push([g.hdr, g.v[3]]);
-      if (l && l.page && l.g.S === g.S && l.g.i === g.i){ l.g.vis.push(...g.vis); if (!l.tags.includes(g.tag)) l.tags.push(g.tag); g.into = l; continue; }
-      B.tags = [g.tag]; pagesOut.push(B); }
-    else pagesOut.push(B);
-  }
-  const bySrc = new Map();
-  pagesOut.forEach((B, k) => { if (!B.page) return; if (!bySrc.has(B.g.S)) bySrc.set(B.g.S, []); bySrc.get(B.g.S).push(k); });
-  const copied = new Array(pagesOut.length);
+  const blocks = [];
+  const addSegs = async (list, ms) => {
+    if (ms) blocks.push({ divider: true });
+    for (const g of list){ const P = PG.get(g); g.v = P.view; g.rot = (((P.rot || 0) % 360) + 360) % 360;
+      if (g.rot){ blocks.push({ g, tags: [g.tag] }); continue; }
+      const v = g.v; let xl = v[0], xr = v[2], yl = v[1], yh = v[3], framed = false;
+      if (!ms && P.items.some(it => /^\s*BLANK\s+PAGE\s*$/i.test(it.s)) && blocks.length && !blocks[blocks.length - 1].divider){ g.into = blocks[blocks.length - 1]; continue; } /* the paper's own blank pages are left out */
+      if (!ms){ const b = await boxOf(g.S, g.i); if (b){ xl = b[0] + 1.8; xr = b[2] - 1.8; yl = b[1] + 6; yh = b[3] - 6; framed = true; } }
+      let lo = g.bottom !== null && g.bottom !== undefined ? Math.max(g.bottom - 2, yl) : yl;
+      let hi = g.top !== null && g.top !== undefined ? Math.min(g.top + 2, yh) : yh;
+      if (ms && g.hdr !== null && g.hdr !== undefined && g.hdr > hi) hi = Math.min(yh, g.hdr + 4);
+      if (ms){ /* mark-scheme pages: trim the empty paper above and below the rows */
+        const body = P.items.filter(it => !it.r && it.y - v[1] > 50 && v[3] - it.y > 30);
+        if (body.length){ if (g.bottom === null || g.bottom === undefined) lo = Math.max(lo, Math.min(...body.map(it => it.y)) - 14);
+          if (g.top === null || g.top === undefined) hi = Math.min(hi, Math.max(...body.map(it => it.y + it.h)) + 10); } }
+      if (hi - lo < 8){ lo = yl; hi = yh; }
+      const l = blocks[blocks.length - 1];
+      if (l && l.cut && l.g.S === g.S && l.g.i === g.i && hi >= l.lo - 30){ l.lo = Math.min(l.lo, lo); l.hi = Math.max(l.hi, hi); if (!l.tags.includes(g.tag)) l.tags.push(g.tag); g.into = l; continue; }
+      blocks.push({ cut: true, g, xl, xr, lo, hi, framed, tags: [g.tag] }); }
+  };
+  await addSegs(segs, false); if (msSegs.length) await addSegs(msSegs, true);
+  const pagesOut = blocks;
   const OCG = new Map(), OFF = new Set();
-  const noteOCG = (S, pgs) => { if (!S.pl.catalog.has(L.PDFLib.PDFName.of('OCProperties'))) return; const offs = S._off || (S._off = offNames(S));
-    const acc = new Map(), seen = new Set(); pgs.forEach(pg => collectOCGs(out, pg.node ? pg.node.Resources() : pg, acc, seen));
-    for (const [key, g] of acc){ OCG.set(key, g.ref); const n = g.o.lookup(L.PDFLib.PDFName.of('Name')); if (n && offs.has(n.decodeText ? n.decodeText() : String(n))) OFF.add(key); } };
-  for (const [S, ks] of bySrc){ stop(); const pgs = await out.copyPages(S.pl, ks.map(k => pagesOut[k].g.i - 1)); ks.forEach((k, j) => copied[k] = pgs[j]); noteOCG(S, pgs); }
-
-  /* snippets are embedded as clipped page pieces */
-  const snips = pagesOut.filter(B => B.snip);
-  const bySrc2 = new Map(); snips.forEach(B => { if (!bySrc2.has(B.g.S)) bySrc2.set(B.g.S, []); bySrc2.get(B.g.S).push(B); });
-  for (const [S, list] of bySrc2){ stop();
-    const emb = await out.embedPages(list.map(B => S.pl.getPage(B.g.i - 1)), list.map(B => ({ left: B.g.v[0], bottom: B.lo - 2, right: B.g.v[2], top: B.hi + 2 })));
+  const noteOCG = (S, resList) => { if (!S.pl.catalog.has(PDFName.of('OCProperties'))) return; const offs = S._off || (S._off = offNames(S));
+    const acc = new Map(), seen = new Set(); resList.forEach(r => collectOCGs(out, r, acc, seen));
+    for (const [key, g] of acc){ OCG.set(key, g.ref); const n = g.o.lookup(PDFName.of('Name')); if (n && offs.has(n.decodeText ? n.decodeText() : String(n))) OFF.add(key); } };
+  const bySrc = new Map(); pagesOut.forEach(B => { if (B.divider) return; if (!bySrc.has(B.g.S)) bySrc.set(B.g.S, []); bySrc.get(B.g.S).push(B); });
+  for (const [S, list] of bySrc){ stop();
+    const emb = await out.embedPages(list.map(B => S.pl.getPage(B.g.i - 1)), list.map(B => B.cut ? { left: B.xl, bottom: B.lo, right: B.xr, top: B.hi } : { left: B.g.v[0], bottom: B.g.v[1], right: B.g.v[2], top: B.g.v[3] }));
     list.forEach((B, j) => B.emb = emb[j]);
-    if (S.pl.catalog.has(L.PDFLib.PDFName.of('OCProperties'))) list.forEach(B => { try { const res = B.emb.ref ? out.context.lookup(B.emb.ref) : null; if (res && res.dict) noteOCG(S, [res.dict.lookup(L.PDFLib.PDFName.of('Resources'))]); } catch(e){} });
+    list.forEach(B => { try { const o = B.emb.ref ? out.context.lookup(B.emb.ref) : null; if (o && o.dict) noteOCG(S, [o.dict.lookup(PDFName.of('Resources'))]); } catch(e){} });
   }
 
-  const W0 = 595.28, H0 = 841.89, TOPM = 34, BOTM = 30, GAP = 14;
-  let flow = null, fy = 0;
-  const newFlow = () => { flow = out.addPage([W0, H0]); fy = H0 - TOPM; flow._tags = []; };
-  for (let k = 0; k < pagesOut.length; k++){ const B = pagesOut[k];
-    if (B.divider){ flow = null; const div = out.addPage([W0, H0]); B.at = out.getPageCount();
-      div.drawText('Mark schemes', { x: 56, y: 760, size: 26, font: F.b, color: INK() });
-      wrapText('Mark each question yourself, then enter your marks on this pack in IAL Revise so lost marks go to your mistake log and weak topics.', F.r, 11, 480).forEach((l, i) => div.drawText(l, { x: 56, y: 728 - i * 16, size: 11, font: F.r, color: GREY() }));
-      continue; }
-    if (B.snip){ const g = B.g, w = g.v[2] - g.v[0], h = B.hi - B.lo + 4, sc = Math.min(1, (W0 - 24) / w), hh = h * sc;
-      if (!flow || fy - hh - 12 < BOTM){ if (flow) finishFlow(flow); newFlow(); }
-      flow.drawText(fit(safe(g.tag, F.r), F.r, 7.5, W0 - 60), { x: 30, y: fy - 8, size: 7.5, font: F.r, color: GREY() });
-      fy -= 12;
-      flow.drawPage(B.emb, { x: (W0 - w * sc) / 2, y: fy - hh, width: w * sc, height: hh });
-      fy -= hh + GAP; B.at = out.getPageCount(); g.at = B.at;
-      if (fy - 60 > BOTM) flow.drawLine({ start: { x: 40, y: fy + GAP / 2 }, end: { x: W0 - 40, y: fy + GAP / 2 }, thickness: 0.5, color: LINE(), dashArray: [3, 3] });
-      continue; }
-    flow = null;
-    const g = B.g, pg = copied[k]; try { pg.node.delete(L.PDFLib.PDFName.of('Annots')); } catch(e){}
-    out.addPage(pg); B.at = out.getPageCount(); g.at = B.at;
-    try { pg.node.wrapContentStreams(out.context.register(out.context.stream('q')), out.context.register(out.context.stream('Q'))); } catch(e){}
-    const v = g.v;
-    if (!g.rot){
-      const iv = g.vis.map(([a, b]) => [Math.max(v[1], a), Math.min(v[3], b)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]), mg = [];
-      for (const r of iv){ const l = mg[mg.length - 1]; if (l && r[0] <= l[1] + 1) l[1] = Math.max(l[1], r[1]); else mg.push(r.slice()); }
-      let y = v[1];
-      for (const [a, b] of mg){ if (a - y > 1) blank(pg, v, y, a, g.note, F); y = Math.max(y, b); }
-      if (v[3] - y > 1) blank(pg, v, y, v[3], mg.length ? g.note : '', F);
-      strip(pg, v, safe(B.tags.join('  |  '), F.r), F);
-    }
+  /* how many cover/contents pages: worked out first, so they can sit at the front */
+  const short = s => String(s).replace(/^January /, 'Jan ').replace(/^June /, 'Jun ').replace(/^October /, 'Oct ').replace(/^November /, 'Nov ').replace(/^May /, 'May ');
+  const groups = []; inPdf.forEach(x => { let g = groups.find(z => z.t === x.topic); if (!g){ g = { t: x.topic, xs: [] }; groups.push(g); } g.xs.push(x); });
+  const showHeads = groups.length > 1, ROW = 16, HEAD = 22, C0 = 440, C1 = TOPY - 24;
+  const lines = []; groups.forEach(g => { if (showHeads) lines.push({ head: g.t }); g.xs.forEach(x => lines.push({ x })); });
+  const cpages = []; { let y = C0, cur = []; for (const l of lines){ const h = l.head ? HEAD : ROW; if (y - h < BOTY + 30 || (l.head && y - h - ROW < BOTY + 30)){ cpages.push(cur); cur = []; y = C1; } l.y = y; y -= h; cur.push(l); } cpages.push(cur); }
+  const coverN = cpages.length + (online.length ? 1 : 0);
+  for (let i = 0; i < coverN; i++) out.addPage([W, H]);
+
+  /* content flow: blocks stack down each A4 page; one that doesn't fit starts a new page */
+  let pg = null, fy = 0;
+  const fresh = () => { pg = out.addPage([W, H]); fy = TOPY - 6; };
+  const rbox = (p, x, y, w, h, r) => p.drawSvgPath('M ' + r + ' 0 H ' + (w - r) + ' A ' + r + ' ' + r + ' 0 0 1 ' + w + ' ' + r + ' V ' + (h - r) + ' A ' + r + ' ' + r + ' 0 0 1 ' + (w - r) + ' ' + h + ' H ' + r + ' A ' + r + ' ' + r + ' 0 0 1 0 ' + (h - r) + ' V ' + r + ' A ' + r + ' ' + r + ' 0 0 1 ' + r + ' 0 Z',
+    { x, y: y + h, borderColor: BOXL(), borderWidth: 0.9 });
+  for (const B of pagesOut){ stop();
+    if (B.divider){ pg = out.addPage([W, H]); B.page = pg; B.y = H - 300;
+      pg.drawRectangle({ x: 0, y: H - 330, width: W, height: 4, color: GOLD() });
+      pg.drawText('Mark schemes', { x: 56, y: H - 300, size: 30, font: F.b, color: NAVY() });
+      pg = null; continue; }
+    const g = B.g, v = g.v, rot = B.cut ? 0 : g.rot, ph = B.framed ? PADH : 0, pv = B.framed ? PADV : 0;
+    const sw = B.cut ? B.xr - B.xl : (rot % 180 ? v[3] - v[1] : v[2] - v[0]), sh = B.cut ? B.hi - B.lo : (rot % 180 ? v[2] - v[0] : v[3] - v[1]);
+    const s = Math.min(1, (W - 2 * SIDE - 2 * ph) / sw, (TOPY - 6 - BOTY - LAB - 2 * pv) / sh), w = sw * s, h = sh * s, bw = w + 2 * ph, bh = h + 2 * pv;
+    if (!pg || fy - LAB - bh < BOTY) fresh();
+    const bx = (W - bw) / 2, top = fy - LAB, by = top - bh, x0 = bx + ph, y0 = by + pv;
+    pg.drawText(fit(safe(B.tags.join('   |   '), F.b), F.b, 8.5, W - 2 * SIDE - 70), { x: bx + 2, y: fy - 9, size: 8.5, font: F.b, color: GREY() });
+    if (rot === 90) pg.drawPage(B.emb, { x: x0, y: y0 + h, xScale: s, yScale: s, rotate: degrees(-90) });
+    else if (rot === 270) pg.drawPage(B.emb, { x: x0 + w, y: y0, xScale: s, yScale: s, rotate: degrees(90) });
+    else if (rot === 180) pg.drawPage(B.emb, { x: x0 + w, y: y0 + h, xScale: s, yScale: s, rotate: degrees(180) });
+    else pg.drawPage(B.emb, { x: x0, y: y0, xScale: s, yScale: s });
+    if (B.framed) rbox(pg, bx, by, bw, bh, 8);
+    B.page = pg; B.y = fy; g.page = pg; g.y = fy;
+    fy = by - GAP;
   }
-  function finishFlow(){}
-  segs.forEach(g => { if (g.into) g.at = g.into.at; });
-  msSegs.forEach(g => { if (g.into) g.at = g.into.at; });
+  segs.forEach(g => { if (g.into){ g.page = g.into.page; g.y = g.into.y; } });
+  msSegs.forEach(g => { if (g.into){ g.page = g.into.page; g.y = g.into.y; } });
   if (OCG.size){ const refs = [...OCG.values()];
-    out.catalog.set(L.PDFLib.PDFName.of('OCProperties'), out.context.obj({ OCGs: refs, D: { Order: refs, OFF: refs.filter(r => OFF.has(r.toString())) } })); }
-  inPdf.forEach(x => { x.pdfPage = segs[x.seg].at; if (x.mseg !== undefined) x.msPage = msSegs[x.mseg].at; });
+    out.catalog.set(PDFName.of('OCProperties'), out.context.obj({ OCGs: refs, D: { Order: refs, OFF: refs.filter(r => OFF.has(r.toString())) } })); }
+  const all = out.getPages(), idx = p => all.indexOf(p) + 1, N = all.length;
+  inPdf.forEach(x => { const a = segs[x.seg]; x.pg = a.page; x.py = a.y; x.pdfPage = idx(a.page); if (x.mseg !== undefined){ const m = msSegs[x.mseg]; x.mpg = m.page; x.my = m.y; x.msPage = idx(m.page); } });
 
-  /* cover and contents, drawn last so the page numbers are known */
+  /* links and bookmarks */
+  const dest = (p, y) => out.context.obj([p.ref, PDFName.of('XYZ'), PDFNull, PDFNumber.of(Math.round(y || H)), PDFNull]);
+  const goTo = (p, x, y, w, h, to, ty) => { const a = out.context.register(out.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [x, y, x + w, y + h], Border: [0, 0, 0], Dest: dest(to, ty) }));
+    const ex = p.node.lookup(PDFName.of('Annots')); if (ex) ex.push(a); else p.node.set(PDFName.of('Annots'), out.context.obj([a])); };
+
+  /* cover */
   prog({ stage: 'cover', done: 0, total: 1 });
-  const W = 595.28, H = 841.89, M = 48, rowH = 17;
-  const rows = inPdf.map((x, i) => ({ x, i }));
-  const firstRows = 24, perPage = 42;
-  const coverPages = 1 + Math.max(0, Math.ceil((rows.length - firstRows) / perPage)) + (online.length ? 1 : 0);
-  inPdf.forEach(x => { x.pdfPage += coverPages; if (x.msPage) x.msPage += coverPages; });
-  const pages = []; for (let i = 0; i < coverPages; i++) pages.push(out.insertPage(i, [W, H]));
-  let pg = pages[0], y = H - M;
-  pg.drawText(safe(spec.title, F.b), { x: M, y: y - 22, size: 22, font: F.b, color: INK() }); y -= 34;
-  wrapText(safe(spec.subtitle, F.r), F.r, 11, W - 2 * M).forEach(l => { pg.drawText(l, { x: M, y: y - 12, size: 11, font: F.r, color: GREY() }); y -= 15; });
-  y -= 6;
-  const tot = inPdf.reduce((a, x) => a + x.m, 0), mins = spec.minsPerMark ? Math.round(tot * spec.minsPerMark / 5) * 5 : 0;
-  const facts = [[String(inPdf.length), 'questions'], [String(tot), 'marks'], [mins ? (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60 ? mins % 60 + ' min' : '') : mins + ' min') : '–', 'suggested time']];
-  facts.forEach(([a, b], i) => { const fx = M + i * 150; pg.drawText(a.trim(), { x: fx, y: y - 22, size: 20, font: F.b, color: INK() }); pg.drawText(b, { x: fx, y: y - 36, size: 9, font: F.r, color: GREY() }); });
-  y -= 54;
-  wrapText(safe('Topics: ' + spec.topics.join('; '), F.r), F.r, 10, W - 2 * M).forEach(l => { pg.drawText(l, { x: M, y: y - 10, size: 10, font: F.r, color: INK() }); y -= 14; });
-  y -= 10;
-  const cols = [[M, 'Paper'], [M + 150, 'Q'], [M + 182, 'Marks'], [M + 222, 'Topic'], [W - M - 118, 'Page'], [W - M - 80, 'Mark scheme']];
-  const head = (p, yy) => { cols.forEach(([cx, t]) => p.drawText(t, { x: cx, y: yy, size: 8.5, font: F.b, color: GREY() })); p.drawLine({ start: { x: M, y: yy - 5 }, end: { x: W - M, y: yy - 5 }, thickness: 0.6, color: LINE() }); };
-  head(pg, y - 10); y -= 28;
-  let pi = 0, onPage = 0;
-  for (const r of rows){
-    const lim = pi === 0 ? firstRows : perPage;
-    if (onPage >= lim){ pi++; pg = pages[pi]; y = H - M; head(pg, y - 10); y -= 28; onPage = 0; }
-    const x = r.x, cy = y;
-    pg.drawText(safe(x.ses, F.r), { x: cols[0][0], y: cy, size: 9.5, font: F.r, color: INK() });
-    pg.drawText('Q' + x.q, { x: cols[1][0], y: cy, size: 9.5, font: F.b, color: INK() });
-    pg.drawText(String(x.m), { x: cols[2][0], y: cy, size: 9.5, font: F.r, color: INK() });
-    if (x.m === 1 && spec.mcq){ ['A', 'B', 'C', 'D'].forEach((c, j) => { const bx = cols[3][0] + j * 16; pg.drawRectangle({ x: bx, y: cy - 2.5, width: 11, height: 11, borderColor: LINE(), borderWidth: 0.7 }); pg.drawText(c, { x: bx + 2.6, y: cy, size: 7, font: F.r, color: GREY() }); });
-      pg.drawText(fit(safe(x.topic, F.r), F.r, 8.5, cols[4][0] - cols[3][0] - 76), { x: cols[3][0] + 68, y: cy, size: 8.5, font: F.r, color: GREY() }); }
-    else pg.drawText(fit(safe(x.topic, F.r), F.r, 9, cols[4][0] - cols[3][0] - 8), { x: cols[3][0], y: cy, size: 9, font: F.r, color: INK() });
-    pg.drawText(String(x.pdfPage), { x: cols[4][0], y: cy, size: 9.5, font: F.r, color: INK() });
-    pg.drawText(x.msPage ? String(x.msPage) : 'online', { x: cols[5][0], y: cy, size: 9.5, font: F.r, color: x.msPage ? INK() : GREY() });
-    if (x.msOnline && x.ms) addLink(out, pg, cols[5][0], cy - 3, 40, 13, x.mp ? x.ms + '#page=' + x.mp : x.ms);
-    y -= rowH; onPage++;
-  }
-  { const note = 'For your own revision. Please don’t share or upload this PDF. Questions and mark schemes © Pearson Education Ltd.';
-    const nw = F.r.widthOfTextAtSize(safe(note, F.r), 8); pages[0].drawText(safe(note, F.r), { x: (W - nw) / 2, y: 22, size: 8, font: F.r, color: GREY() }); }
-  if (online.length){
-    pg = pages[coverPages - 1]; y = H - M;
-    pg.drawText('Not included: open these online', { x: M, y: y - 16, size: 15, font: F.b, color: INK() }); y -= 30;
-    wrapText('These papers are on websites that don’t let other sites fetch their files, so they couldn’t be added to this PDF. Tap a row to open the question at its page.', F.r, 9.5, W - 2 * M).forEach(l => { pg.drawText(l, { x: M, y: y - 10, size: 9.5, font: F.r, color: GREY() }); y -= 13; });
-    y -= 10;
-    for (const x of online.slice(0, 40)){
-      const t = safe(x.ses + '  ·  Q' + x.q + '  ·  ' + x.m + ' mark' + (x.m === 1 ? '' : 's') + '  ·  ' + x.topic, F.r);
-      pg.drawText(fit(t, F.r, 9.5, W - 2 * M - 70), { x: M, y: y - 10, size: 9.5, font: F.r, color: INK() });
-      pg.drawText('Question', { x: W - M - 100, y: y - 10, size: 9, font: F.b, color: rgb(0.1, 0.35, 0.75) }); addLink(out, pg, W - M - 102, y - 13, 46, 14, x.qp + '#page=' + x.p);
-      if (x.ms){ pg.drawText('Mark scheme', { x: W - M - 50, y: y - 10, size: 9, font: F.b, color: rgb(0.1, 0.35, 0.75) }); addLink(out, pg, W - M - 52, y - 13, 56, 14, x.mp ? x.ms + '#page=' + x.mp : x.ms); }
-      y -= 16;
+  const c0 = all[0], M = 48, tot = inPdf.reduce((a, x) => a + x.m, 0), mins = spec.minsPerMark ? Math.round(tot * spec.minsPerMark / 5) * 5 : 0;
+  c0.drawRectangle({ x: 0, y: H - 228, width: W, height: 228, color: NAVY() });
+  c0.drawRectangle({ x: M, y: H - 64, width: 24, height: 17, borderColor: GOLD(), borderWidth: 0.9 });
+  c0.drawText('IAL', { x: M + 3.5, y: H - 59.5, size: 8.5, font: F.r, color: GOLD() });
+  c0.drawText('Revise', { x: M + 31, y: H - 60, size: 13, font: F.r, color: GOLD() });
+  art(c0, W - 150, H - 196);
+  const ttl = wrapText(safe(spec.unit || spec.title, F.b), F.b, 25, W - 2 * M - 120);
+  ttl.slice(0, 2).forEach((l, i) => c0.drawText(l, { x: M, y: H - 132 - i * 30 - (ttl.length > 1 ? 0 : 10), size: 25, font: F.b, color: WHITE() }));
+  c0.drawText(safe('Topic pack · ' + (spec.code || ''), F.r), { x: M, y: H - 196, size: 11, font: F.r, color: SOFT() });
+  let y = H - 262;
+  const facts = [[String(inPdf.length), inPdf.length === 1 ? 'question' : 'questions'], [String(tot), 'marks'], [mins ? (mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + mins % 60 : '') : mins + ' min') : '–', 'suggested time']];
+  facts.forEach(([a, b], i) => { const fx = M + i * 120; c0.drawText(a, { x: fx, y, size: 20, font: F.b, color: INK() }); c0.drawText(b, { x: fx, y: y - 14, size: 8.5, font: F.r, color: GREY() }); });
+  y -= 40;
+  const meta = wrapText(safe(spec.topics.join('; ') + (spec.years ? '  ·  ' + spec.years : ''), F.r), F.r, 9.5, W - 2 * M).slice(0, 2);
+  meta.forEach(l => { c0.drawText(l, { x: M, y, size: 9.5, font: F.r, color: GREY() }); y -= 13; });
+  y -= 14;
+  c0.drawText('Name', { x: M, y, size: 9, font: F.r, color: GREY() }); c0.drawLine({ start: { x: M + 32, y: y - 2 }, end: { x: M + 230, y: y - 2 }, thickness: 0.6, color: LINE() });
+  c0.drawText('Date', { x: M + 246, y, size: 9, font: F.r, color: GREY() }); c0.drawLine({ start: { x: M + 272, y: y - 2 }, end: { x: M + 350, y: y - 2 }, thickness: 0.6, color: LINE() });
+  const sc = 'Score       / ' + tot, scw = F.b.widthOfTextAtSize(sc, 10) + 18;
+  c0.drawRectangle({ x: W - M - scw, y: y - 7, width: scw, height: 22, borderColor: GOLD(), borderWidth: 1 });
+  c0.drawText(sc, { x: W - M - scw + 9, y, size: 10, font: F.b, color: INK() });
+  /* contents */
+  const X = { ses: M, q: M + 62, m: M + 92, sc: M + 160, lead: M + 200, pg: W - M - 74, ms: W - M - 40 };
+  cpages.forEach((list, pi) => { const p = all[pi];
+    const hy = pi === 0 ? C0 + 26 : TOPY;
+    p.drawText(pi === 0 ? 'Contents' : 'Contents (continued)', { x: M, y: hy, size: pi === 0 ? 14 : 11, font: F.b, color: INK() });
+    p.drawText('Page', { x: X.pg - 4, y: hy, size: 8, font: F.r, color: GREY() }); p.drawText('Mark scheme', { x: X.ms - 10, y: hy, size: 8, font: F.r, color: GREY() });
+    for (const l of list){
+      if (l.head){ p.drawText(fit(safe(l.head, F.b), F.b, 10, W - 2 * M), { x: M, y: l.y - 14, size: 10, font: F.b, color: BROWN() }); continue; }
+      const x = l.x, cy = l.y - 12;
+      p.drawText(safe(short(x.ses), F.r), { x: X.ses, y: cy, size: 9.5, font: F.r, color: INK() });
+      p.drawText('Q' + x.q, { x: X.q, y: cy, size: 9.5, font: F.b, color: INK() });
+      if (x.m === 1 && spec.mcq) ['A', 'B', 'C', 'D'].forEach((c, j) => { const bx = X.m + j * 15; p.drawRectangle({ x: bx, y: cy - 2.5, width: 11, height: 11, borderColor: LINE(), borderWidth: 0.7 }); p.drawText(c, { x: bx + 3, y: cy, size: 7, font: F.r, color: GREY() }); });
+      else p.drawText(x.m + ' mark' + (x.m === 1 ? '' : 's'), { x: X.m, y: cy, size: 9.5, font: F.r, color: INK() });
+      p.drawRectangle({ x: X.sc, y: cy - 3, width: 30, height: 13, borderColor: LINE(), borderWidth: 0.7 });
+      const ow = '/ ' + x.m; p.drawText(ow, { x: X.sc + 28 - F.r.widthOfTextAtSize(ow, 7.5), y: cy, size: 7.5, font: F.r, color: GREY() });
+      for (let lx = X.lead; lx < X.pg - 10; lx += 5) p.drawCircle({ x: lx, y: cy + 2, size: 0.45, color: LINE() });
+      const pn = String(x.pdfPage); p.drawText(pn, { x: X.pg + 18 - F.b.widthOfTextAtSize(pn, 9.5), y: cy, size: 9.5, font: F.b, color: LINK() });
+      goTo(p, M - 4, cy - 4, X.ms - M - 14, ROW, x.pg, x.py + 4);
+      if (x.msPage){ const t = 'MS ' + x.msPage; p.drawText(t, { x: X.ms, y: cy, size: 9.5, font: F.r, color: LINK() }); goTo(p, X.ms - 4, cy - 4, 46, ROW, x.mpg, x.my + 4); }
+      else if (x.ms){ p.drawText('online', { x: X.ms, y: cy, size: 9.5, font: F.r, color: LINK() }); addLink(out, p, X.ms - 4, cy - 4, 46, ROW, x.mp ? x.ms + '#page=' + x.mp : x.ms); }
     }
+  });
+  if (online.length){ const p = all[coverN - 1]; let oy = TOPY;
+    p.drawText('Open online', { x: M, y: oy, size: 14, font: F.b, color: INK() }); oy -= 18;
+    p.drawText('These couldn’t be added to this PDF. Tap to open.', { x: M, y: oy, size: 9.5, font: F.r, color: GREY() }); oy -= 24;
+    for (const x of online.slice(0, 40)){
+      p.drawText(fit(safe(short(x.ses) + '  ·  Q' + x.q + '  ·  ' + x.m + ' mark' + (x.m === 1 ? '' : 's'), F.r), F.r, 9.5, W - 2 * M - 130), { x: M, y: oy, size: 9.5, font: F.r, color: INK() });
+      p.drawText('Question', { x: W - M - 118, y: oy, size: 9, font: F.b, color: LINK() }); addLink(out, p, W - M - 122, oy - 4, 52, 15, x.qp + '#page=' + x.p);
+      if (x.ms){ p.drawText('Mark scheme', { x: W - M - 58, y: oy, size: 9, font: F.b, color: LINK() }); addLink(out, p, W - M - 62, oy - 4, 64, 15, x.mp ? x.ms + '#page=' + x.mp : x.ms); }
+      oy -= 17; }
   }
-  /* footer on the first cover page */
-  const f0 = pages[0];
-  const foot = wrapText(safe(spec.credit, F.r), F.r, 7.5, W - 2 * M);
-  foot.forEach((l, i) => f0.drawText(l, { x: M, y: 30 + (foot.length - 1 - i) * 10, size: 7.5, font: F.r, color: GREY() }));
-  pages.forEach((p, i) => { if (i) p.drawText('Contents (continued)', { x: M, y: 24, size: 7.5, font: F.r, color: GREY() }); });
+
+  /* footers: page numbers everywhere, a Contents link on every page after the cover */
+  const foot0 = safe((spec.made ? 'Made ' + spec.made + ' with IAL Revise  ·  ' : '') + 'For your own revision  ·  © Pearson Education Ltd.', F.r);
+  all.forEach((p, i) => {
+    const t = 'Page ' + (i + 1) + ' of ' + N, tw = F.r.widthOfTextAtSize(t, 8);
+    p.drawText(t, { x: W - SIDE - 8 - tw, y: 14, size: 8, font: F.r, color: GREY() });
+    if (i === 0) p.drawText(fit(foot0, F.r, 7.5, W - 2 * SIDE - 90), { x: SIDE + 8, y: 14, size: 7.5, font: F.r, color: GREY() });
+    else { p.drawText(safe((spec.code || '') + ' topic pack', F.r), { x: SIDE + 8, y: 14, size: 8, font: F.r, color: GREY() });
+      if (i >= coverN){ const cw = F.b.widthOfTextAtSize('Contents', 8.5); p.drawText('Contents', { x: W - SIDE - 8 - cw, y: TOPY + 9, size: 8.5, font: F.b, color: LINK() }); goTo(p, W - SIDE - 12 - cw, TOPY + 5, cw + 8, 16, all[0], H); } }
+  });
+
+  /* bookmarks */
+  try {
+    const qs = inPdf.map(x => ({ t: short(x.ses) + ' · Q' + x.q, p: x.pg, y: x.py + 4 }));
+    const ms = inPdf.filter(x => x.mpg).map(x => ({ t: short(x.ses) + ' · Q' + x.q, p: x.mpg, y: x.my + 4 }));
+    const div = pagesOut.find(B => B.divider);
+    const top = [{ t: 'Contents', p: all[0], y: H }, { t: 'Questions', p: qs[0] && qs[0].p, y: qs[0] && qs[0].y, kids: qs }].concat(ms.length ? [{ t: 'Mark schemes', p: div ? div.page : ms[0].p, y: div ? H : ms[0].y, kids: ms }] : []).filter(o => o.p);
+    const ctx = out.context, rootRef = ctx.nextRef();
+    const build = (list, parent) => { const refs = list.map(() => ctx.nextRef());
+      list.forEach((o, i) => { const d = { Title: PDFHexString.fromText(o.t), Parent: parent, Dest: dest(o.p, o.y) };
+        if (i > 0) d.Prev = refs[i - 1]; if (i < list.length - 1) d.Next = refs[i + 1];
+        if (o.kids && o.kids.length){ const kr = build(o.kids, refs[i]); d.First = kr[0]; d.Last = kr[kr.length - 1]; d.Count = -o.kids.length; }
+        ctx.assign(refs[i], ctx.obj(d)); });
+      return refs; };
+    const tr = build(top, rootRef);
+    ctx.assign(rootRef, ctx.obj({ Type: 'Outlines', First: tr[0], Last: tr[tr.length - 1], Count: tr.length }));
+    out.catalog.set(PDFName.of('Outlines'), rootRef); out.catalog.set(PDFName.of('PageMode'), PDFName.of('UseOutlines'));
+  } catch(e){ diag.push('outline ' + e.message); }
 
   prog({ stage: 'save', done: 0, total: 1 });
   const bytes = await out.save({ useObjectStreams: true });
   for (const S of SRC.values()) if (S && S.pj) try { await S.pj.destroy(); } catch(e){}
-  return { bytes, diag, included: inPdf.length, online: online.length, pages: out.getPageCount(), marks: tot };
+  return { bytes, diag, included: inPdf.length, online: online.length, pages: N, marks: tot };
+}
+/* the site's lamp, open book and stars, as thin gold lines */
+function art(p, x, y){ const c = GOLD(), t = 1;
+  const L2 = (a, b, c2, d) => p.drawLine({ start: { x: x + a, y: y + b }, end: { x: x + c2, y: y + d }, thickness: t, color: c });
+  L2(0, 0, 120, 0);
+  L2(6, 0, 6, 8); L2(6, 8, 44, 8); L2(44, 8, 44, 0); L2(10, 8, 10, 14); L2(10, 14, 40, 14); L2(40, 14, 40, 8);
+  L2(60, 14, 74, 24); L2(74, 24, 88, 14); L2(60, 14, 88, 14);
+  L2(96, 0, 78, 52); L2(78, 52, 108, 82); p.drawCircle({ x: x + 78, y: y + 52, size: 1.6, borderColor: c, borderWidth: t });
+  L2(100, 76, 122, 92); L2(122, 92, 112, 70); L2(112, 70, 100, 76);
+  [[20, 104], [62, 116], [132, 60], [-6, 70], [38, 78]].forEach(([a, b]) => p.drawCircle({ x: x + a, y: y + b, size: 1, color: c }));
 }
