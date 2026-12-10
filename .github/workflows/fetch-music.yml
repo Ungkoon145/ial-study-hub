@@ -1,0 +1,38 @@
+name: Fetch piano recordings (one-off)
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Download and convert
+        run: |
+          set -e
+          mkdir -p /tmp/in
+          UA="IALRevise/1.0 (free study site; https://github.com/Ungkoon145/ial-study-hub)"
+          get(){ curl -fsSL --retry 5 --retry-delay 20 -A "$UA" -o "/tmp/in/$1" "$2"; sleep 5; }
+          get canon.ogg "https://upload.wikimedia.org/wikipedia/commons/6/62/Pachelbel%27s_Canon.ogg"
+          get clair.ogg "https://upload.wikimedia.org/wikipedia/commons/b/be/Clair_de_lune_%28Claude_Debussy%29_Suite_bergamasque.ogg"
+          get elise.ogg "https://upload.wikimedia.org/wikipedia/commons/7/7b/FurElise.ogg"
+          get satie.ogg "https://upload.wikimedia.org/wikipedia/commons/9/90/Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg"
+          get nocturne.flac "https://upload.wikimedia.org/wikipedia/commons/8/89/Chopin_-_Nocturne_No._2_in_E-flat_major%2C_Op._9_No._2_%28Frank_Levy%29.flac"
+          get moonlight.wav "https://upload.wikimedia.org/wikipedia/commons/0/01/Beethoven_-_Moonlight_Sonata_Op-27_No-2_Mvt-1._%28Piano_Performance_by_eld%C3%BCendes%C3%BCarez%29wav.wav"
+          conv(){ ffmpeg -nostdin -loglevel error -y -i "/tmp/in/$1" -vn -ac 2 -ar 44100 -b:a 96k "music/$2"; }
+          conv canon.ogg pachelbel-canon-in-d.mp3
+          conv clair.ogg debussy-clair-de-lune.mp3
+          conv elise.ogg beethoven-fur-elise.mp3
+          conv satie.ogg satie-gymnopedie-1.mp3
+          conv nocturne.flac chopin-nocturne-op9-no2.mp3
+          conv moonlight.wav beethoven-moonlight-sonata-1.mp3
+          ls -la music/*.mp3 | tail -8
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add music/*.mp3
+          git commit -m "Add piano recordings fetched from Wikimedia Commons" || echo nothing
+          git pull --rebase -q && git push
