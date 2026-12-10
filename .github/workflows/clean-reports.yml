@@ -1,0 +1,31 @@
+# Deletes study-room safety reports older than 90 days from the Firebase database (free: runs on GitHub, not Google billing).
+# Needs one repository secret, FIREBASE_REPORTS_KEY: a JSON key for a Google service account that has only the
+# "Cloud Datastore User" role. This repo is public, so the job prints counts only, never names or user IDs.
+name: Clean old safety reports
+on:
+  schedule:
+    - cron: '43 19 * * *'   # every day, 02:43 Bangkok time
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if the key hasn't been added yet
+        id: key
+        env:
+          KEY: ${{ secrets.FIREBASE_REPORTS_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "No FIREBASE_REPORTS_KEY secret yet: nothing to do."; echo "ok=no" >> "$GITHUB_OUTPUT"; else echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        if: steps.key.outputs.ok == 'yes'
+        with:
+          python-version: '3.12'
+      - if: steps.key.outputs.ok == 'yes'
+        run: pip install --quiet google-cloud-firestore==2.*
+      - if: steps.key.outputs.ok == 'yes'
+        env:
+          FIREBASE_REPORTS_KEY: ${{ secrets.FIREBASE_REPORTS_KEY }}
+        run: python tools/clean_reports.py
