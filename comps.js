@@ -31,7 +31,7 @@ const COMPS = [
     tl: [{ d: '2027-01-15', e: 'Competition window opens' }, { d: '2027-01-25', e: 'Competition window closes' }] },
   { id: 'usaco', n: 'USA Computing Olympiad (USACO)', org: 'USACO', url: 'https://usaco.org/', t: 'hack', subj: ['cs'], sk: ['code', 'solve'],
     where: 'Online', cost: 'Free', elig: 'Anyone can take the online contests; only US students can be picked for the US team.',
-    tl: [{ d: '2027-01', e: 'First online contest' }, { d: '2027-02', e: 'Later online contests' }] },
+    tl: [{ d: '2027-01-08', e: 'First online contest' }, { d: '2027-02', e: 'Later online contests' }] },
   { id: 'spaceapps', n: 'NASA Space Apps Challenge', org: 'NASA', url: 'https://www.spaceappschallenge.org/', t: 'hack', subj: ['cs', 'phys'], sk: ['code', 'team'],
     where: 'Online or at a local event', cost: 'Free', elig: 'All ages; under-18s take part with a parent’s or guardian’s permission.',
     tl: [{ d: '2027-08', e: 'Registration opens' }, { d: '2027-10', e: 'Two-day global hackathon' }] },
@@ -172,7 +172,7 @@ const COMPS = [
     tl: [{ d: '2027-01-10', e: 'Contest 1 window closes' }, { d: '2027-02-28', e: 'Contest 2 window closes' }, { d: '2027-04-11', e: 'Contest 3 window closes' }, { d: '2027-05-23', e: 'Contest 4 window closes' }, { d: '2027-05-29', e: 'Invitational finals' }] },
   { id: 'ccc', n: 'Canadian Chemistry Contest (CCC)', org: 'Chemical Institute of Canada', url: 'https://www.cheminst.ca/', t: 'olymp', subj: ['chem'], sk: ['solve'],
     where: 'Taken at school', cost: 'Fee per student', elig: 'For the top chemistry students in their last years of high school. Open to Canadian schools; schools in Asia can enter through ASEEDER.',
-    tl: [{ d: '2027-04', e: 'Contest' }] },
+    tl: [{ d: '2027-01-19', e: 'Contest' }] },
   { id: 'uwchem', n: 'Waterloo chemistry exams (Avogadro and Chem 13 News)', org: 'University of Waterloo (Centre for Advanced Science Education)', url: 'https://uwaterloo.ca/centre-advanced-science-education/science-contests/chemistry-high-school-exams', t: 'olymp', subj: ['chem'], sk: ['solve'],
     where: 'Online, at school', cost: '$8 per contest', elig: 'Your teacher registers Grade 11 and 12 chemistry students at an accredited school, anywhere in the world. 40 multiple-choice questions in 75 minutes.',
     tl: [{ d: '2027-04-23', e: 'Registration deadline' }, { d: '2027-05-13', e: 'Avogadro Exam' }] },
@@ -237,17 +237,18 @@ const COMP_PREP = {
 };
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
-'smt nyt hir ccc uwchem ino minds cefc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
+'smt nyt hir uwchem ino minds cefc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
 'mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
 'wdsc butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
 'amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
 'c3l6 iymc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
-'mlh ukmt ukcho usaco wtw euth timo asc hcbc iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
+'mlh ukmt wtw iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
 'posn spaceapps hmmt purple pico genius'.split(' ').forEach(id => COMP_CK[id] = '2026-12-07');
 'ocean bennington himcm blueocean lsesu'.split(' ').forEach(id => COMP_CK[id] = '2026-12-08');
-'rsi visionaries pbowl yis opho pumac im2c'.split(' ').forEach(id => COMP_CK[id] = '2026-12-09');
-'trinity sthughs immerse cmkl sft munth'.split(' ').forEach(id => COMP_CK[id] = '2026-12-10');
+'rsi yis opho pumac im2c'.split(' ').forEach(id => COMP_CK[id] = '2026-12-09');
+'trinity sthughs immerse cmkl sft'.split(' ').forEach(id => COMP_CK[id] = '2026-12-10');
 'acsl bbo bpho conrad diamond earth hmun ssp vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
+'asc ccc euth hcbc munth pbowl timo ukcho usaco visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
