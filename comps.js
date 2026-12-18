@@ -43,7 +43,7 @@ const COMPS = [
     tl: [] },
   { id: 'ysc', th: 1, n: 'Young Scientist Competition (YSC)', org: 'NSTDA (Thailand)', url: 'https://www.nstda.or.th/ysc/', t: 'sci', subj: ['phys', 'chem', 'bio', 'cs', 'math'], sk: ['research'], sch: 1,
     where: 'Thailand', cost: 'Free', elig: 'Thailand’s science-project competition. Winners represent Thailand at Regeneron ISEF.',
-    tl: [{ d: '2027-02', e: 'Final round' }] },
+    tl: [{ d: '2027-02-07', e: 'Final round' }] },
   { id: 'isef', n: 'Regeneron International Science and Engineering Fair (ISEF)', org: 'Society for Science', url: 'https://www.societyforscience.org/isef/', t: 'sci', subj: ['phys', 'chem', 'bio', 'cs', 'math'], sk: ['research'], sch: 1,
     where: 'Los Angeles, USA', cost: 'Free to compete', elig: 'You qualify through an affiliated fair (in Thailand: YSC). Grades 9–12, under 20 on 1 May 2027.',
     tl: [{ d: '2027-05-08', e: 'ISEF week begins (to 14 May)' }] },
@@ -184,10 +184,10 @@ const COMPS = [
     tl: [{ d: '2027-10', e: 'Opens exam (online)' }] },
   { id: 'minds', n: 'Minds Underground Essay Competitions (Economics and 20+ subjects)', org: 'Minds Underground', url: 'https://www.mindsunderground.com/essay-competitions', t: 'write', subj: ['econ', 'hum', 'bio', 'chem', 'phys', 'math', 'eng'], sk: ['write', 'research'],
     where: 'Online', cost: '£10 per subject', elig: 'Ages 8–18, anywhere in the world. Essays are judged by Oxbridge-educated experts; the Economics competition is aimed at Year 12 and run with ASEEDER.',
-    tl: [{ d: '2026-11-26', e: '2027 questions released' }, { d: '2027-04', e: 'Essay deadline' }] },
+    tl: [{ d: '2026-11-26', e: '2027 questions released' }, { d: '2027-04-03', e: 'Essay deadline' }] },
   { id: 'cefc', n: 'Cambridge Economics and Finance Competition (CEFC)', org: 'Cambridge University Finance and Investment Society (CUFIS × CamSIF)', url: 'https://www.cefccomp.org/', t: 'biz', subj: ['econ', 'math'], sk: ['solve', 'enterprise'],
     where: 'Online', cost: 'See the website', elig: 'High school students worldwide, run by Cambridge student finance societies with ASEEDER.',
-    tl: [] },
+    tl: [{ d: '2027-03-26', e: 'Registration deadline' }, { d: '2027-04-08', e: 'Online qualifier round (to 10 April)' }, { d: '2027-10', e: 'Global Round in Cambridge' }] },
   { id: 'hcbc', n: 'Harvard Crimson Business Competition (HCBC)', org: 'The Harvard Crimson', url: 'https://programs.thecrimson.com/harvard-crimson-business-comp', t: 'biz', subj: ['econ'], sk: ['enterprise', 'team', 'speak'],
     where: 'Online, finals in Cambridge MA or online', cost: 'See the website', elig: 'Grades 9–12. Develop a solution to a global challenge; the Championship Round includes mentoring. Hosted with ASEEDER.',
     tl: [{ d: '2027-01', e: 'Preliminary round opens' }] },
@@ -237,8 +237,8 @@ const COMP_PREP = {
 };
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
-'smt nyt hir uwchem ino minds cefc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
-'mega ysc locke ipsc isef wharton btjc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
+'nyt hir'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
+'locke ipsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
 'wdsc butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
 'amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
 'c3l6 iymc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
@@ -249,6 +249,7 @@ const COMP_CK = {};
 'trinity sthughs immerse cmkl sft'.split(' ').forEach(id => COMP_CK[id] = '2026-12-10');
 'acsl bbo bpho conrad diamond earth hmun ssp vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
 'asc ccc euth hcbc munth pbowl timo ukcho usaco visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
+'btjc cefc ino isef mega minds smt uwchem wharton ysc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-18');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
