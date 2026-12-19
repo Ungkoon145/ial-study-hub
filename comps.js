@@ -73,7 +73,7 @@ const COMPS = [
     tl: [{ d: '2027-02', e: 'Thailand national round (usual timing)' }, { d: '2027-07-09', e: 'International final in London' }] },
   { id: 'wsc', th: 1, n: 'World Scholar’s Cup', org: 'World Scholar’s Cup', url: 'https://scholarscup.org/', t: 'speak', subj: ['hum', 'eng'], sk: ['speak', 'write', 'team'],
     where: 'Bangkok regional and global rounds', cost: 'Fee per student', elig: 'Teams of three; debate, collaborative writing and a quiz.',
-    tl: [{ d: '2027-05', e: 'Bangkok regional round' }, { d: '2027-08', e: 'Bangkok global round' }] },
+    tl: [{ d: '2027-03-13', e: 'Bangkok regional round' }, { d: '2027-08-20', e: 'Bangkok global round' }] },
   { id: 'hmmt', n: 'Harvard-MIT Mathematics Tournament (HMMT)', org: 'HMMT', url: 'https://hmmt.co/', t: 'olymp', subj: ['math'], sk: ['solve', 'team'],
     where: 'MIT and Harvard, USA', cost: 'Fee per team', elig: 'Teams of 6–8 students (4–6 in November), under 21. Applications for the 2026–27 season have closed.',
     tl: [{ d: '2027-02-13', e: 'February tournament at MIT' }, { d: '2027-08', e: 'Applications open for 2027–28' }] },
@@ -238,11 +238,9 @@ const COMP_PREP = {
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
 'nyt hir'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
-'locke ipsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-26');
-'wdsc butler qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-11-28');
-'amc cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
+'cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
 'c3l6 iymc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
-'mlh ukmt wtw iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
+'mlh ukmt iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
 'posn spaceapps hmmt purple pico genius'.split(' ').forEach(id => COMP_CK[id] = '2026-12-07');
 'ocean bennington himcm blueocean lsesu'.split(' ').forEach(id => COMP_CK[id] = '2026-12-08');
 'rsi yis opho pumac im2c'.split(' ').forEach(id => COMP_CK[id] = '2026-12-09');
@@ -250,6 +248,7 @@ const COMP_CK = {};
 'acsl bbo bpho conrad diamond earth hmun ssp vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
 'asc ccc euth hcbc munth pbowl timo ukcho usaco visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
 'btjc cefc ino isef mega minds smt uwchem wharton ysc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-18');
+'amc butler ipsc locke qcwc wdsc wsc wtw'.split(' ').forEach(id => COMP_CK[id] = '2026-12-19');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
