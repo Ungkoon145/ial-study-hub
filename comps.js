@@ -115,7 +115,7 @@ const COMPS = [
     tl: [{ d: '2026-12-11', e: 'Application deadline (US route)' }] },
   { id: 'ssp', n: 'Summer Science Program (SSP)', org: 'SSP International', url: 'https://ssp.org/application/', t: 'summer', subj: ['phys', 'chem', 'bio', 'math'], sk: ['research', 'team'],
     where: 'US university campuses (5 weeks)', cost: 'Free to apply; need-based aid', elig: 'Students in their penultimate school year; international students can apply.',
-    tl: [{ d: '2027-01-04', e: 'Applications open' }, { d: '2027-01', e: 'International application deadline' }, { d: '2027-06', e: 'Programme begins' }] },
+    tl: [{ d: '2027-01-04', e: 'Applications open' }, { d: '2027-02-17', e: 'Application deadline' }, { d: '2027-06', e: 'Programme begins' }] },
   { id: 'yygs', n: 'Yale Young Global Scholars', org: 'Yale University', url: 'https://globalscholars.yale.edu/how-apply/application-deadlines', t: 'summer', subj: ['hum', 'econ', 'bio', 'phys', 'cs'], sk: ['research', 'speak'], sch: 1,
     where: 'Yale University, USA (2 weeks)', cost: '$100 application fee; need-based aid for all countries', elig: 'Ages 16–18, any country.',
     tl: [{ d: '2027-01-06', e: 'Regular Decision deadline' }, { d: '2027-03-10', e: 'Decisions and financial aid' }] },
@@ -245,10 +245,11 @@ const COMP_CK = {};
 'ocean bennington himcm blueocean lsesu'.split(' ').forEach(id => COMP_CK[id] = '2026-12-08');
 'rsi yis opho pumac im2c'.split(' ').forEach(id => COMP_CK[id] = '2026-12-09');
 'trinity sthughs immerse cmkl sft'.split(' ').forEach(id => COMP_CK[id] = '2026-12-10');
-'acsl bbo bpho conrad diamond earth hmun ssp vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
-'asc ccc euth hcbc munth pbowl timo ukcho usaco visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
+'bpho hmun'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
+'asc ccc euth hcbc munth pbowl timo ukcho visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
 'btjc cefc ino isef mega minds smt uwchem wharton ysc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-18');
 'amc butler ipsc locke qcwc wdsc wsc wtw'.split(' ').forEach(id => COMP_CK[id] = '2026-12-19');
+'acsl bbo conrad diamond earth ssp usaco vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-23');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
