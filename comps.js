@@ -58,7 +58,7 @@ const COMPS = [
     tl: [{ d: '2027-04-29', e: 'Global Finale (to 30 April)' }, { d: '2027-08', e: 'Registration opens for 2027–28' }] },
   { id: 'ieo', n: 'International Economics Olympiad', org: 'International Economics Olympiad', url: 'https://ecolymp.org/', t: 'biz', subj: ['econ'], sk: ['solve', 'team'],
     where: 'Tokyo, Japan (2027)', cost: 'Free', elig: 'Through national teams of up to 5 students. Ask your school or the IEO about Thailand.',
-    tl: [{ d: '2027-07', e: 'International Olympiad' }] },
+    tl: [{ d: '2027-08-06', e: 'International Olympiad' }] },
   { id: 'locke', n: 'John Locke Institute Global Essay Prize', org: 'John Locke Institute', url: 'https://www.johnlockeinstitute.com/essay-competition', t: 'write', subj: ['econ', 'hum'], sk: ['write'],
     where: 'Online', cost: 'Free (late entry costs extra)', elig: 'Any country, under 19. Categories include Economics, History, Law, Psychology, Politics and Philosophy.',
     tl: [{ d: '2027-02', e: 'Questions published, registration opens' }, { d: '2027-03', e: 'Registration deadline' }, { d: '2027-05', e: 'Essay deadline' }] },
@@ -238,18 +238,17 @@ const COMP_PREP = {
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
 'nyt hir'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
-'cemc ieo'.split(' ').forEach(id => COMP_CK[id] = '2026-11-29');
-'c3l6 iymc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-05');
-'mlh ukmt iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
+'mlh iaac'.split(' ').forEach(id => COMP_CK[id] = '2026-12-06');
 'posn spaceapps hmmt purple pico genius'.split(' ').forEach(id => COMP_CK[id] = '2026-12-07');
 'ocean bennington himcm blueocean lsesu'.split(' ').forEach(id => COMP_CK[id] = '2026-12-08');
 'rsi yis opho pumac im2c'.split(' ').forEach(id => COMP_CK[id] = '2026-12-09');
 'trinity sthughs immerse cmkl sft'.split(' ').forEach(id => COMP_CK[id] = '2026-12-10');
-'bpho hmun'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
-'asc ccc euth hcbc munth pbowl timo ukcho visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
+'bpho'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
+'asc euth hcbc pbowl timo ukcho visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
 'btjc cefc ino isef mega minds smt uwchem wharton ysc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-18');
 'amc butler ipsc locke qcwc wdsc wsc wtw'.split(' ').forEach(id => COMP_CK[id] = '2026-12-19');
 'acsl bbo conrad diamond earth ssp usaco vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-23');
+'c3l6 ccc cemc hmun ieo iymc munth ukmt'.split(' ').forEach(id => COMP_CK[id] = '2026-12-24');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
