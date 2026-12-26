@@ -100,7 +100,7 @@ const COMPS = [
     tl: [{ d: '2027-01-06', e: 'STEM Interview video contest opens (to 17 February)' }, { d: '2027-02-17', e: 'Open Letters contest opens (to 31 March)' }] },
   { id: 'ocean', n: 'Ocean Awareness Contest', org: 'Bow Seat Ocean Awareness Programs', url: 'https://bowseat.org/programs/ocean-awareness-contest/', t: 'write', subj: ['bio', 'eng'], sk: ['write', 'video'],
     where: 'Online', cost: 'Free', elig: 'Ages 11–18 worldwide, with an adult sponsor. Art, writing, film and more about the ocean and climate.',
-    tl: [{ d: '2027-06', e: 'Entry deadline' }] },
+    tl: [{ d: '2027-06-07', e: 'Entry deadline' }] },
   { id: 'bennington', n: 'Bennington Young Writers Awards', org: 'Bennington College', url: 'https://bennington.edu/YWA', t: 'write', subj: ['eng', 'hum'], sk: ['write'], sch: 1,
     where: 'Online', cost: 'Free', elig: 'Grades 9–12 worldwide: poetry, fiction or non-fiction. Cash prizes and Bennington scholarships.',
     tl: [{ d: '2027-09', e: 'Submissions open' }, { d: '2027-11', e: 'Submission deadline' }] },
@@ -238,8 +238,7 @@ const COMP_PREP = {
 /* Day each competition's dates were last checked on its own website. */
 const COMP_CK = {};
 'nyt hir'.split(' ').forEach(id => COMP_CK[id] = '2026-11-25');
-'posn spaceapps hmmt purple pico genius'.split(' ').forEach(id => COMP_CK[id] = '2026-12-07');
-'ocean bennington himcm blueocean lsesu'.split(' ').forEach(id => COMP_CK[id] = '2026-12-08');
+'pico'.split(' ').forEach(id => COMP_CK[id] = '2026-12-07');
 'rsi yis opho pumac im2c'.split(' ').forEach(id => COMP_CK[id] = '2026-12-09');
 'trinity sthughs immerse cmkl sft'.split(' ').forEach(id => COMP_CK[id] = '2026-12-10');
 'bpho'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
@@ -249,6 +248,7 @@ const COMP_CK = {};
 'acsl bbo conrad diamond earth ssp usaco vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-23');
 'c3l6 ccc cemc hmun ieo iymc munth ukmt'.split(' ').forEach(id => COMP_CK[id] = '2026-12-24');
 'asc euth hcbc iaac mlh timo ukcho wtw'.split(' ').forEach(id => COMP_CK[id] = '2026-12-25');
+'bennington blueocean genius hmmt himcm lsesu ocean posn purple spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-12-26');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
