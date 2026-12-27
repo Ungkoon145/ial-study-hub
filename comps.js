@@ -244,11 +244,11 @@ const COMP_CK = {};
 'bpho'.split(' ').forEach(id => COMP_CK[id] = '2026-12-16');
 'pbowl visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-17');
 'btjc cefc ino isef mega minds smt uwchem wharton ysc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-18');
-'amc butler ipsc locke qcwc wdsc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-19');
-'acsl bbo conrad diamond earth ssp usaco vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-23');
+'amc butler ipsc locke qcwc wsc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-19');
 'c3l6 ccc cemc hmun ieo iymc munth ukmt'.split(' ').forEach(id => COMP_CK[id] = '2026-12-24');
 'asc euth hcbc iaac mlh timo ukcho wtw'.split(' ').forEach(id => COMP_CK[id] = '2026-12-25');
 'bennington blueocean genius hmmt himcm lsesu ocean posn purple spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-12-26');
+'acsl bbo conrad diamond earth ssp usaco vex wdsc yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-27');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
