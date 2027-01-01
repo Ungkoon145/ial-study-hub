@@ -3,7 +3,7 @@
    Dates were checked on the organisers' sites (or, where noted, the organiser's published pattern) in November 2026.
    tl: timeline. d is 'YYYY-MM-DD' (confirmed date) or 'YYYY-MM' (expected month, based on previous years: shown as "usually").
    t: type · subj: related subjects · sk: skills · sch: carries scholarships or money towards study. */
-const COMPS_CHECKED = 'December 2026';
+const COMPS_CHECKED = 'January 2027';
 const COMP_TYPES = { olymp: 'Olympiads and contests', sci: 'Science and research', hack: 'Coding, hackathons and robotics', write: 'Writing and essays', speak: 'Speaking and debate', biz: 'Business and economics', summer: 'Summer programmes' };
 const COMP_SUBJ = { math: 'Maths', phys: 'Physics', chem: 'Chemistry', bio: 'Biology', cs: 'Computer Science', econ: 'Economics and Business', hum: 'Humanities', eng: 'English' };
 const COMP_SKILL = { solve: 'Problem solving', research: 'Research', code: 'Coding', write: 'Writing', speak: 'Speaking and debate', team: 'Teamwork', enterprise: 'Enterprise', video: 'Science communication' };
@@ -243,11 +243,12 @@ const COMP_CK = {};
 'c3l6 cemc ieo iymc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-24');
 'iaac mlh wtw'.split(' ').forEach(id => COMP_CK[id] = '2026-12-25');
 'bennington blueocean genius hmmt himcm lsesu ocean posn purple spaceapps'.split(' ').forEach(id => COMP_CK[id] = '2026-12-26');
-'acsl bbo conrad diamond earth ssp usaco vex wdsc yygs'.split(' ').forEach(id => COMP_CK[id] = '2026-12-27');
-'ccc hmun im2c munth opho pumac rsi trinity yis'.split(' ').forEach(id => COMP_CK[id] = '2026-12-28');
+'wdsc'.split(' ').forEach(id => COMP_CK[id] = '2026-12-27');
+'ccc im2c munth opho pumac rsi trinity yis'.split(' ').forEach(id => COMP_CK[id] = '2026-12-28');
 'asc bpho euth hcbc immerse pbowl sthughs timo ukcho'.split(' ').forEach(id => COMP_CK[id] = '2026-12-29');
 'cmkl isef mega sft visionaries'.split(' ').forEach(id => COMP_CK[id] = '2026-12-30');
 'btjc cefc ino minds pico smt ukmt'.split(' ').forEach(id => COMP_CK[id] = '2026-12-31');
+'acsl bbo conrad diamond earth hmun ssp usaco vex yygs'.split(' ').forEach(id => COMP_CK[id] = '2027-01-01');
 /* Level and time: a rough guide written for this site, not the organisers' wording.
    start = a good first competition; mid = needs solid preparation; adv = for students already strong in the subject
    (often national-team level). Time is the usual preparation for a student new to the competition. */
